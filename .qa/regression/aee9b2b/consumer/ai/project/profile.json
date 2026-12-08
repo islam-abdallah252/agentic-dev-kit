@@ -1,0 +1,24 @@
+{
+  "coreVersion": "1.3.0",
+  "project": {
+    "name": "unknown",
+    "type": "unknown"
+  },
+  "packageManager": "unknown",
+  "tickets": {
+    "provider": "unknown",
+    "required": "unknown"
+  },
+  "commits": {
+    "convention": "unknown",
+    "ticketRequired": "unknown",
+    "headerPattern": "",
+    "bodyRequired": true,
+    "types": []
+  },
+  "branch": {
+    "base": "main"
+  },
+  "commands": {},
+  "activeProfiles": []
+}

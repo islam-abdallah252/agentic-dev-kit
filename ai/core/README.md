@@ -6,6 +6,8 @@ Universal engineering policy lives here and in the two core files that keep thei
 | Lifecycle, gaps, status, delegation honesty | `ai/core/lifecycle.md` |
 | Story input and branch procedure | `ai/core/issue-tracker.md` |
 | Check evidence, `UNVERIFIED`, missing tools | `ai/core/evidence.md` |
+| Artifact handoffs and task state | `ai/core/handoff-contract.md` |
+| Verification gates and rework | `ai/core/verification-gates.md` |
 | Commit approval | `ai/rules/git-and-delivery.md` |
 | Smallest sufficient solution | `ai/rules/minimal-implementation.md` |
 

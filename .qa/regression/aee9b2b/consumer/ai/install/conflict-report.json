@@ -1,0 +1,12 @@
+{
+  "coreVersion": "1.3.0",
+  "conflicts": [],
+  "errors": [],
+  "updated": [],
+  "obsolete": [],
+  "profileAction": "created-unknowns",
+  "branchBase": "main",
+  "overwritten": [],
+  "rollback": false,
+  "angularCursorRulesCopied": []
+}

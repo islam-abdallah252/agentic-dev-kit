@@ -1,0 +1,13 @@
+- Task ID / Name: probe
+- Scope: isolated QA
+- Acceptance Criteria: valid artifact chain
+- Current Stage: Final Verification
+- Current Agent: Parent
+- Previous Stage Status: PASS
+- Completed Stages: Task Investigator, Implementer, Code Reviewer, Test Engineer
+- Pending Stages: none
+- Verification Results: PASS
+- Reports: 03-code-review.md
+- Open Findings: none
+- Blockers: none
+- Final Delivery Status: READY FOR QA

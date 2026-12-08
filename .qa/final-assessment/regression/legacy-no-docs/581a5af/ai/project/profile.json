@@ -1,0 +1,28 @@
+{
+  "coreVersion": "2.0.0",
+  "project": {
+    "name": "unknown",
+    "type": "unknown"
+  },
+  "packageManager": "unknown",
+  "tickets": {
+    "provider": "unknown",
+    "required": "unknown"
+  },
+  "commits": {
+    "convention": "unknown",
+    "ticketRequired": "unknown",
+    "headerPattern": "",
+    "bodyRequired": true,
+    "types": []
+  },
+  "branch": {
+    "base": "main"
+  },
+  "commands": {},
+  "activeProfiles": [],
+  "workflowCapabilities": [
+    "handoff-v1",
+    "verification-gates-v1"
+  ]
+}

@@ -8,16 +8,65 @@ Gap analysis is an additional quality-control step. It does not replace implemen
 
 How a tool launches the three roles is defined in `ai/adapters/`. The role behavior is defined in `ai/agents/`.
 
-## Sequence
+## Version-aware workflow activation
+
+Read `workflowCapabilities` from `ai/project/profile.json` before selecting a workflow:
+
+- missing or empty: **legacy installation**. Use only the lifecycle and roles that are present in that installed project. Missing new files, agents, contracts, or gates must not fail the legacy workflow. Follow **Legacy installation sequence** below for role order.
+- `handoff-v1` only: **handoff installation**. Use `ai/core/handoff-contract.md` and artifact-backed reports, but do not assume the complete gate sequence.
+- both `handoff-v1` and `verification-gates-v1`: **complete verification workflow**. Use **Complete verification workflow** below and `ai/core/verification-gates.md`.
+
+The installer enables capabilities only as the final step of a successful fresh install or atomic update. Do not infer capabilities from a newer global kit, adapter, conversation, or a file that happens to exist. Existing projects that have not updated keep working with their installed instructions.
+
+## Status vocabulary
+
+Use these status words exactly. Do not treat them as interchangeable.
+
+| Vocabulary | Where it applies | Values |
+| --- | --- | --- |
+| Stage / handoff status | Stage reports, gates, and handoff fields | `PASS`, `FAIL`, `BLOCKED` |
+| Check status | Individual profile commands and evidence rows | `PASSED`, `FAILED`, `NOT RUN`, `BLOCKED`, `NOT APPLICABLE` |
+| Final task status | Parent delivery decision only | `READY FOR QA`, `BLOCKED`, `NOT READY` |
+
+A stage `PASS` is not a check `PASSED`. A set of `PASSED` checks does not by itself assign `READY FOR QA`; the parent applies the final-status gate in this file.
+
+## Check ownership
+
+- The **Test Engineer** is the sole owner of authoritative post-review verification. After review returns `PASS`, the Test Engineer independently selects and executes every applicable profile-listed check under `ai/rules/testing-and-quality.md` and `ai/core/evidence.md`. No required profile check may be removed, weakened, or skipped.
+- The **Implementer** may run optional targeted smoke checks when useful during implementation. Smoke checks never substitute for Test Engineer gate evidence, never satisfy a mandatory applicable profile check, and never authorize skipping the Test Engineer phase.
+- The **Code Reviewer** remains independent and inspects the actual Git diff and relevant source. Implementer summaries and smoke results are never review proof.
+
+## Complete verification workflow
+
+For a fully enabled installation (`handoff-v1` and `verification-gates-v1`), this is the primary role order:
+
+1. Task Investigator → Investigation Verification.
+2. Implementer → Implementation Verification.
+3. Code Reviewer → Review Verification.
+4. Test Engineer → Test Verification.
+5. UI Reviewer → UI Verification, only for frontend or UI-related tasks.
+6. Final Verification → Delivery Report.
+
+Every stage receives and must use the original requirements, `task-state.md`, and the actual prior immutable reports when those artifacts are available. When `handoff-v1` is enabled, agents must use the actual artifact files; the Orchestrator also inlines only the minimum fields defined in `ai/core/handoff-contract.md` and passes artifact paths for the rest. Legacy installs continue to receive the needed context without that minimum-inline rule. Conversation summaries are not evidence.
+
+Each gated stage writes its designated report under `.agentic/tasks/<task-id>/`, completes the handoff fields, and updates task state. The next agent validates the actual prior artifacts before starting.
+
+Only an evidence-backed `PASS` opens the next gate. `FAIL` returns the work through the rework path in `ai/core/verification-gates.md`; `BLOCKED` stops the workflow. Preserve earlier findings and rerun only affected implementation and verification stages. Agents must not skip stages or declare the whole task complete. The parent performs Final Verification and writes `06-delivery.md` only after all required reports and gates pass. The UI stage is `NOT APPLICABLE` only when the Investigation Report records no UI impact.
+
+Shared intake, branch, delivery, evidence, gap-analysis, and report rules for every mode are in **Shared engineering sequence** below. In complete verification mode, Implementer / Code Reviewer / Test Engineer / UI steps follow the gate order above rather than the legacy role order.
+
+## Shared engineering sequence
+
+These steps apply to complete, handoff-only, and legacy installations. Role order still follows the active mode: Complete verification workflow, handoff installation guidance, or Legacy installation sequence.
 
 1. Read the project profile. Classify the story input as a tracker URL, a ticket ID, or a pasted description. Follow `ai/core/issue-tracker.md`. Retrieve a remote ticket only when a URL or ID is present and a working connector exists. A pasted story is a valid primary source. A missing story URL or ticket ID is not, by itself, a reason to skip branch preparation or the rest of this sequence. Do not invent requirements, ticket IDs, or acceptance criteria. Do not assume a tracker.
 2. Inspect the working tree and existing changes before modifying files. Do not discard user changes.
 3. Prepare a dedicated task branch with `ai/core/issue-tracker.md` and the branch fields in the project profile before application edits, using the same procedure for URL, ID, and pasted stories. Read `branch.base` from the profile. If it is unknown, missing, conflicting, or not verified in Git, stop and ask. Do not substitute `dev`, `develop`, `main`, or `master`. If the profile says branching is not required, stay on the current branch and record that. Do not commit or push during branch preparation.
 4. Identify blocking requirement and dependency gaps. Search the codebase and documentation before treating an omission as unknown. If a missing field, behavior, validation, permission, API contract, or expected outcome would change the result, ask the user and wait. Record non-blocking assumptions.
-5. Implement with the Implementer role, using `ai/rules/`, including `ai/rules/minimal-implementation.md`, the active technology profiles, and the surrounding code. Do not start review while implementation is unfinished, and do not implement while a task blocker is unresolved.
+5. Implement with the Implementer role, using `ai/rules/`, including `ai/rules/minimal-implementation.md`, the active technology profiles, and the surrounding code. Do not start review while implementation is unfinished, and do not implement while a task blocker is unresolved. Optional smoke checks during implementation do not replace later Test Engineer verification.
 6. Independently review the completed diff with the Code Reviewer role. Do not treat the implementer's summary as proof.
 7. On `FAIL`, send every confirmed category B defect back to the Implementer, then review the changed implementation again before testing. On `BLOCKED`, stop and report every open category A finding or missing review input. Severity does not excuse an open category B defect.
-8. After review returns `PASS`, validate with the Test Engineer role. Run the checks in `ai/rules/testing-and-quality.md` and `ai/core/evidence.md`, using only commands the project profile lists.
+8. After review returns `PASS`, validate with the Test Engineer role. Run the checks in `ai/rules/testing-and-quality.md` and `ai/core/evidence.md`, using only commands the project profile lists. The Test Engineer is the sole owner of this authoritative post-review verification.
 9. On a failed check, send it to the Implementer. If production code changes, review again, then rerun the affected checks.
 10. Consolidate findings from the initial analysis, implementation, review, and testing. Deduplicate them. Produce the gap analysis in the final report.
 11. Propose reusable rule or role improvements for approval. Do not edit `ai/`, `.cursor/`, `.codex/`, or `AGENTS.md` during ordinary feature work unless the user explicitly authorizes rule maintenance.
@@ -25,9 +74,22 @@ How a tool launches the three roles is defined in `ai/adapters/`. The role behav
 13. After approval, commit only approved groups with explicit-path staging, verify Git state after every commit, stop on failure, and never infer push approval from commit approval.
 14. Provide the final report and status. Continue this workflow for subsequent requested work until the user says it is finished or asks to stop.
 
+## Legacy installation sequence
+
+When `workflowCapabilities` is missing or empty, keep legacy compatibility. Do not require Task Investigator, UI Reviewer, handoff artifacts, or verification gates that are not present in that installation.
+
+Legacy role order after shared intake and branch steps:
+
+1. Implementer role.
+2. Code Reviewer role.
+3. Test Engineer role — sole owner of authoritative post-review verification using profile-listed commands.
+4. Final report and delivery steps from the Shared engineering sequence.
+
+Do not silently migrate a legacy installation to the complete gate sequence. Missing new files, agents, contracts, or gates must not fail the legacy workflow.
+
 ## Execution modes
 
-When the tool can launch separate agents, delegate each of implementation, review, and testing, wait for it to finish, and check the evidence before the next stage. Pass the ticket text, acceptance criteria, branch name, relevant paths, assumptions, and the prior verdict. A subagent does not see the parent conversation.
+When the tool can launch separate agents, delegate each of implementation, review, and testing, wait for it to finish, and check the evidence before the next stage. When `handoff-v1` is enabled, pass only the Context Handoff Contract minimum fields from `ai/core/handoff-contract.md`, plus the required artifact paths; do not paste full prior reports into the prompt. When `handoff-v1` is not enabled, pass the ticket text, acceptance criteria, branch name, relevant paths, assumptions, and the prior verdict. Independent review and testing requirements remain unchanged either way. A subagent does not see the parent conversation.
 
 Distinguish the instruction to launch an independent agent from runtime evidence that the launch occurred and from the result the agent returned. Never claim that an independent agent was launched or returned a result without actual launch and result evidence from the tool. Static instruction validation can reject an explicit contradictory policy, but it cannot prove that runtime delegation occurred.
 
@@ -35,7 +97,7 @@ When the tool cannot launch separate agents, perform the same three phases in th
 
 Do not run two writers on the same files at the same time. The Implementer and Test Engineer both write files, so keep them sequential. Independent read-only lookups may run in parallel. The Code Reviewer must not edit production code.
 
-A completion message is not proof. Implementation evidence is the diff. Review evidence is file and line findings. Test evidence is the exact executed command, exit code, and concise relevant output, including concise evidence for every relevant failure.
+A completion message is not proof. Implementation evidence is the diff. Review evidence is file and line findings. Test evidence is the exact executed command, exit code, and concise relevant output, including concise evidence for every relevant failure. Implementer smoke output is not Test Engineer evidence.
 
 ## Gap classification
 

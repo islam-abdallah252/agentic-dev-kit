@@ -1,0 +1,28 @@
+{
+  "coreVersion": "2.0.0",
+  "workflowCapabilities": [
+    "handoff-v1",
+    "verification-gates-v1"
+  ],
+  "project": {
+    "name": "qa-label",
+    "type": "library"
+  },
+  "packageManager": "npm",
+  "tickets": {
+    "provider": "none",
+    "required": false
+  },
+  "commits": {
+    "convention": "unknown",
+    "ticketRequired": "unknown",
+    "headerPattern": "",
+    "bodyRequired": true,
+    "types": []
+  },
+  "branch": {
+    "base": "none"
+  },
+  "commands": {"test": "node --test"},
+  "activeProfiles": []
+}

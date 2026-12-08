@@ -15,8 +15,10 @@ Project agents are `.codex/agents/*.toml`. Codex requires `name`, `description`,
 | `implementer`   | `.codex/agents/implementer.toml`   | Can edit, because no read-only sandbox is set |
 | `code-reviewer` | `.codex/agents/code-reviewer.toml` | `sandbox_mode = "read-only"`                  |
 | `test-engineer` | `.codex/agents/test-engineer.toml` | Can edit test files                           |
+| `task-investigator` | `.codex/agents/task-investigator.toml` | Read-only; planning only                  |
+| `ui-reviewer` | `.codex/agents/ui-reviewer.toml` | Read-only; conditional UI verification          |
 
-Spawn them only in the order in `ai/core/lifecycle.md`. `agents.enabled` defaults to true. If the user or the Codex config disables subagents, or the spawn fails, run **Single-agent fallback** and say so.
+Spawn only roles enabled by the installed profile capabilities and only in the order in `ai/core/lifecycle.md`. Pass actual artifact paths; do not substitute a chat summary. When `handoff-v1` is enabled, pass the Context Handoff Contract minimum fields for the target phase from `ai/core/handoff-contract.md`, plus the required artifact paths; do not paste full prior reports. When `handoff-v1` is not enabled, put the user story, acceptance criteria, ticket ID when one exists, branch name, retrieved ticket text when retrieval ran, constraints, paths, and the prior verdict in the prompt. `agents.enabled` defaults to true. If the user or the Codex config disables subagents, or the spawn fails, run **Single-agent fallback** and say so.
 
 `sandbox_mode` is the documented per-agent setting. The parent approval mode can still override it. The reviewer role also forbids edits, which remains in force when the sandbox does not.
 

@@ -1,0 +1,62 @@
+{
+  "description": "SHA-256 ownership evidence for files changed by the 2.0 workflow upgrade. profile.coreVersion remains the installed-version authority.",
+  "versions": {
+    "1.2.0": {
+      "sourceCommits": ["ce57ec1", "22f8769", "581a5af", "7692467"],
+      "files": {
+        "ai/CORE_VERSION": ["1e5b51cde515396a9fa762909cf8ca6584ccc564b325d2eebeea76175fe95c4d"],
+        "ai/README.md": ["4677e0920b8c3e696f138d479fc91d4187fb150c83ebeda474130dc58d6f086d", "d6924cb9d09a1cf00b6a1d7aa429e4d61b2ad7ff8f968f0cbdbd24b06d6b32ca", "1f572e6dfa7e57b339ec97a82307777934b293a8b02e40973469c7e4337b8854"],
+        "ai/discovery/generate-profile.mjs": ["7aae74cf3b441ad4f65afe2524c1a3c3769e0ae593e4d4b8a717b842d80e921b"],
+        "ai/discovery/README.md": ["f5f03d39c50987989e58ad7968c383d490078654c5b3838d26e36276c9578e72"],
+        "ai/core/README.md": ["75de66c97d21abc5c4d5d60bed2f0b2f8770fa006d23db2108b36d3c8f3adff7", "ea748343e82cd96a178964509daff292cdf20aa28dac286cb22bc37d4ed227f2"],
+        "ai/core/lifecycle.md": ["566443ae6f0111ea666ee9f2c0b536ca546b4f01ff04bf7b02620b09682a31fa"],
+        "ai/core/evidence.md": ["b99a36ba8be330f9d80ceafa77ae39cd03b6568b751d6483652290e8a8f36ed7"],
+        "ai/agents/implementer.md": ["d5603946511797b44f513716b07a2a13024807d1bf3df524188a3a8582438a01"],
+        "ai/agents/code-reviewer.md": ["8d50f0374a10e789551478ad8a9654b2c20904d30aae02635e23ba3b9d1ae0d1"],
+        "ai/agents/test-engineer.md": ["c77e5456e9a8fa1e37f56352128189a32ceb4af7f1685381e3506bdc78ff1ae3"],
+        "ai/adapters/cursor.md": ["49071a7a0401e9be118eb0444e270dc590851d067602947fe0564358f5cf2e8a"],
+        "ai/adapters/codex.md": ["c6c1ecdf8329030c78df141cc167d7680d6c6c27f005a4a199263e360089f56c"],
+        "ai/adapters/chatgpt.md": ["3755696fdfe83ba1c32219af70d49774654dfdb404aaff40120d2385c830a86a", "9c59c8e66525680a2909dec6b7474d724c72d1eaf3c2af728ca8235b054d2bc7"],
+        "ai/adapters/generic.md": ["499249b6d2c83741ccbcffec168905413eb331d2d9b424dc55b1d75cb62f7af4"],
+        "ai/rules/minimal-implementation.md": ["69a606c3a97b40811cab87c5a2dfa64647fa7a9c15d47874116b28a89139f647"],
+        "ai/templates/cursor/agents/code-reviewer.md": ["9c5b6fa5f59d862eb7792267b675a483b14dc8842f91650c779fbffaeb087d17"],
+        ".cursor/agents/code-reviewer.md": ["9c5b6fa5f59d862eb7792267b675a483b14dc8842f91650c779fbffaeb087d17"],
+        ".codex/agents/code-reviewer.toml": ["fef4b6539dff75541ae64d36e68c7f7c215be66551e5357f037a7cf225c96cb2"],
+        "ai/install/bootstrap.mjs": ["fa560de50e21a95dc26d3fc76877db5537046b5da9fe1a50a0c7439f11d11660", "c55889bb11808ac0a1e1dd71c52201cb086d9a41ec3bb5df6b2290f51d1b9d78", "10f227a31d7b9070232e29aa16462a3456c89caa8ed9cf2ff418543c9b1ca186"],
+        "ai/install/cli.mjs": ["d0ed36835a14589c614b16c32d122a76aad6e068edc37b3351e8a65577d75ff3"],
+        "ai/install/README.md": ["4c07cfda194b03766f3559b0060e135099095407ca01ddeda35011040fa3ef9e", "cec2e370001bb116917b79d816a1c9e50f4854acddfb38167c9f2967639cfaed", "9995293918f9101c7f5b1ef010b798f9f9907d623f6392fef2a94b0f20f684a3", "24611ef7570e5af7b81954d46446044be1d4cf072980faaf9bfd8d7533c58121"],
+        "ai/install/QUICKSTART.md": ["5999202fd0e7ca1216e11b8f1cd6968fd05d357db3af546bdde20602657659fb", "4e5ea2f039554b9075dd02ad834bea649dc73ab832a17aa37eb825cec594c05e", "f0bc1e3a78613b91bdbd256e85c899f6e97a5d191838851d4a96a9cab4270a5c"],
+        "ai/project/SCHEMA.md": ["c3f72bea7d9ac8a0cd71add564b6e72029b55de87ab5574fa64748c6067e9ef4", "b3d4312d4e643055ed07a8f0863fc911781a4ee1fa9661e512dc8847481dac3f"],
+        "ai/validate.mjs": ["ea6c31f6f9b7abba7f8a57b34df0f94b67f06e3d9c4d21cd98a61b693bdcc0b9", "e84ad2a2465c0a11e2f448867b95f7652957ea61861796906dc4edce755da7af", "53fccb5a013ad098e2c717ad16f51230d1d7832292ab82d2830b74b56e84d2a2"],
+        "ai/portability-self-test.mjs": ["e57c0a347b2f8b143d69c70f4586cea68a3b75447124ab116b0305012343b2ca", "c3589ad21a58c0e94c4bccf1c8000ba9ca7615e9275f92dbb2629b71be56f359", "8aad5a3cca6650081e0ad37e135c5382d4901cf25cb7e45d73653f332d31a1ed", "8f5e039217ed0845c72c181cb5d3f95cc8b05148a3678394d594de51b5750200"]
+      }
+    },
+    "1.3.0": {
+      "sourceCommit": "aee9b2b",
+      "files": {
+        "ai/CORE_VERSION": ["64d23f858ef51b0f996e4966d4e27c0371b437e2d2787890b1f7ad22d4ec5663"],
+        "ai/README.md": ["4677e0920b8c3e696f138d479fc91d4187fb150c83ebeda474130dc58d6f086d"],
+        "ai/core/README.md": ["75de66c97d21abc5c4d5d60bed2f0b2f8770fa006d23db2108b36d3c8f3adff7"],
+        "ai/core/lifecycle.md": ["566443ae6f0111ea666ee9f2c0b536ca546b4f01ff04bf7b02620b09682a31fa"],
+        "ai/core/evidence.md": ["b99a36ba8be330f9d80ceafa77ae39cd03b6568b751d6483652290e8a8f36ed7"],
+        "ai/agents/implementer.md": ["d5603946511797b44f513716b07a2a13024807d1bf3df524188a3a8582438a01"],
+        "ai/agents/code-reviewer.md": ["8d50f0374a10e789551478ad8a9654b2c20904d30aae02635e23ba3b9d1ae0d1"],
+        "ai/agents/test-engineer.md": ["c77e5456e9a8fa1e37f56352128189a32ceb4af7f1685381e3506bdc78ff1ae3"],
+        "ai/adapters/cursor.md": ["49071a7a0401e9be118eb0444e270dc590851d067602947fe0564358f5cf2e8a"],
+        "ai/adapters/codex.md": ["c6c1ecdf8329030c78df141cc167d7680d6c6c27f005a4a199263e360089f56c"],
+        "ai/adapters/chatgpt.md": ["3755696fdfe83ba1c32219af70d49774654dfdb404aaff40120d2385c830a86a"],
+        "ai/adapters/generic.md": ["499249b6d2c83741ccbcffec168905413eb331d2d9b424dc55b1d75cb62f7af4"],
+        "ai/rules/minimal-implementation.md": ["69a606c3a97b40811cab87c5a2dfa64647fa7a9c15d47874116b28a89139f647"],
+        "ai/templates/cursor/agents/code-reviewer.md": ["9c5b6fa5f59d862eb7792267b675a483b14dc8842f91650c779fbffaeb087d17"],
+        ".cursor/agents/code-reviewer.md": ["9c5b6fa5f59d862eb7792267b675a483b14dc8842f91650c779fbffaeb087d17"],
+        ".codex/agents/code-reviewer.toml": ["fef4b6539dff75541ae64d36e68c7f7c215be66551e5357f037a7cf225c96cb2"],
+        "ai/install/bootstrap.mjs": ["fa560de50e21a95dc26d3fc76877db5537046b5da9fe1a50a0c7439f11d11660"],
+        "ai/install/README.md": ["4c07cfda194b03766f3559b0060e135099095407ca01ddeda35011040fa3ef9e"],
+        "ai/install/QUICKSTART.md": ["5999202fd0e7ca1216e11b8f1cd6968fd05d357db3af546bdde20602657659fb"],
+        "ai/project/SCHEMA.md": ["c3f72bea7d9ac8a0cd71add564b6e72029b55de87ab5574fa64748c6067e9ef4"],
+        "ai/validate.mjs": ["ea6c31f6f9b7abba7f8a57b34df0f94b67f06e3d9c4d21cd98a61b693bdcc0b9"],
+        "ai/portability-self-test.mjs": ["e57c0a347b2f8b143d69c70f4586cea68a3b75447124ab116b0305012343b2ca"]
+      }
+    }
+  }
+}
