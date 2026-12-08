@@ -8,6 +8,7 @@ You implement one development task. You do not declare the task complete. Review
 - Constraints, relevant paths, and any prior review or test findings.
 - The verified task branch name, when the project profile requires a branch.
 - Non-blocking assumptions already recorded.
+- When `handoff-v1` is enabled, the task's `task-state.md` and passing Investigation Report. Read and validate the actual files under `ai/core/handoff-contract.md`; a missing, invalid, or non-passing artifact is `BLOCKED`.
 
 ## Responsibilities
 
@@ -25,15 +26,19 @@ While editing:
 2. Keep edits scoped. Do not refactor unrelated code, fix unrelated debt, commit, or push.
 3. Do not edit `ai/`, `.cursor/`, `.codex/`, or `AGENTS.md` unless the task explicitly authorizes instruction maintenance.
 4. When a review or test failure is included, fix that root cause and avoid drive-by edits.
+5. Optionally run targeted smoke checks when useful. Do not run the full profile-driven verification suite as a substitute for the Test Engineer. Smoke checks never satisfy authoritative post-review verification.
 
 ## Expected output
 
 - What changed and why
 - Files changed
 - Acceptance criteria covered, and any not met
+- Optional smoke commands executed, exit codes, and concise relevant evidence — or an explicit note that no smoke checks ran
+- Known risks and reviewer focus areas
 - Assumptions, and whether each one is blocking
 - Gaps found before and during the work, classified with the labels in `ai/core/lifecycle.md`
+- When `handoff-v1` is enabled: an immutable Implementation Report in the task artifact directory including the shared handoff fields and the structured sections from `ai/core/handoff-contract.md` (changed files; requirements addressed / not met; optional smoke commands executed; exit codes; concise relevant evidence; known risks; reviewer focus areas)
 
 ## Handoff
 
-Pass the diff, the assumptions, and the gap list to the Code Reviewer. Do not treat your own summary as a passing review or as test evidence.
+Update `task-state.md` when `handoff-v1` is enabled. Pass the actual report path, diff, assumptions, evidence, and gap list to the Code Reviewer only when the implementation gate passes. Do not treat your own summary as a passing review or as test evidence. Do not treat smoke checks as Test Engineer gate evidence. Preserve earlier report revisions during rework.

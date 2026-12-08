@@ -1,10 +1,18 @@
 # Installation and updates
 
+## Safe workflow activation
+
+Fresh installs and successful updates write `workflowCapabilities: ["handoff-v1", "verification-gates-v1"]`. A project without that field is legacy and continues using its installed lifecycle; new agents, files, and gates are not assumed.
+
+Updates are preflighted before managed files change. `ai/install/managed-state.json` records hashes from a successful install, while `ai/install/legacy-baselines.json` recognizes official supported 1.2.0 and 1.3.0 files. These hashes are ownership evidence, not a second version authority; `profile.coreVersion` remains authoritative. A differing file that does not match ownership evidence is preserved and reported as a conflict.
+
+The apply phase writes a recovery journal and backups. A caught failure rolls back, and the next update recovers an interrupted transaction before planning another migration. Version and capability activation occur last. `ai/install/conflict-report.json` is the migration report and includes previous/new versions, files added/updated/preserved, conflicts, status, rollback information, and required manual actions.
+
 The portable unit is this `ai/` tree plus the thin platform adapters. There is no runtime dependency beyond Node.js, which is already required to run `ai/validate.mjs`.
 
 `ai/install/bootstrap.mjs` copies the portable paths and writes `ai/project/profile.json` only when that file is absent. The kit release version is `package.json` `version`. That value is written to `ai/CORE_VERSION` in the consumer (copied with the kit) and to a new profile's `coreVersion`. The new profile is otherwise `unknown` values, except `branch.base`: that field is the target of `refs/remotes/origin/HEAD` when that symbolic ref exists and is a valid branch name. If the ref is missing or unusable, `branch.base` stays `unknown`. The installer does not use the current checkout, does not fall back to `main`, and does not copy `ai/project/profile.json` or `ai/project/profile.md` from the source repository. Re-running install without `--update` leaves an existing profile unchanged, except when `branch.base` is exactly `unknown` and the target now has a valid `origin/HEAD`; only that field is then updated.
 
-`--update` overwrites differing **kit-owned** files (`ai/**` except user-owned profile/report paths, `rules/ticket-branch.md`, `.codex/agents/**`). It does not overwrite `AGENTS.md`, `.cursor/**`, `ai/project/profile.json`, `ai/project/profile.md`, application source, or the consumer `package.json`. It never deletes extra target files; those may appear in `report.obsolete` for manual review. `profile.coreVersion` is set to the kit release version only when `--update` finishes with no copy errors and no unresolved conflicts. A conflict or copy error can still leave kit-owned files already listed in `updated` replaced; there is no rollback. Retrying `--update` does not overwrite user-owned files.
+`--update` replaces a managed file only when its bytes match the successful-install receipt or a supported official legacy baseline. It preserves modified canonical instructions, `AGENTS.md`, Cursor adapters, Codex adapters, project profiles, application source, and the consumer `package.json`. It never deletes extra target files. `profile.coreVersion` and workflow capabilities change only after a conflict-free atomic apply. Retrying a successful update is idempotent.
 
 See `ai/install/QUICKSTART.md` for the command sequence.
 
@@ -31,7 +39,7 @@ See `ai/install/QUICKSTART.md` for the command sequence.
 
 A fresh target has no profile, so Angular Cursor rules are not written. `branch.base` is set from the target `origin/HEAD` when that ref exists; otherwise it stays `unknown`. A TypeScript file in the target does not activate those rules. Set the exact Angular ids in `activeProfiles` and run the installer again to write only the matching rules from `ai/templates/cursor/`. Cursor applies a written rule by its glob. This installer does not claim a lock beyond which files it writes. Writing the Angular rules by hand still activates them.
 
-If a copy throws, the installer records the failed path in `errors`. Earlier successful copies stay; `--update` may already have replaced kit-owned files listed in `updated`. There is no rollback. Exit code 4 means a copy failed or `ai/CORE_VERSION` could not be read. Exit code 3 means at least one user-owned or shared file differed and was left unchanged. Bootstrap never overwrites or auto-merges a user-owned file. An `AGENTS.md` conflict must be merged by hand so the file still points at `ai/README.md`, `ai/core/lifecycle.md`, and Single-agent fallback; `node ai/validate.mjs` cannot pass until that merge is done.
+If preflight finds an error, no planned file is applied. If apply throws, the installer restores backups and records rollback evidence. On the next run, an interruption journal is recovered before a new plan is built. Exit code 4 means preflight, apply, rollback, or recovery failed. Exit code 3 means at least one modified file was preserved as a conflict. An `AGENTS.md` conflict must be merged by hand so the file still points at `ai/README.md`, `ai/core/lifecycle.md`, and Single-agent fallback.
 
 ## Validation
 

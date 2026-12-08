@@ -112,11 +112,16 @@ const canonical = [
   'ai/workflows/development-lifecycle.md',
   'ai/core/issue-tracker.md',
   'ai/core/evidence.md',
+  'ai/core/handoff-contract.md',
+  'ai/core/verification-gates.md',
   'ai/project/SCHEMA.md',
+  'ai/templates/task-state.md',
   'ai/CORE_VERSION',
   'ai/agents/implementer.md',
   'ai/agents/code-reviewer.md',
   'ai/agents/test-engineer.md',
+  'ai/agents/task-investigator.md',
+  'ai/agents/ui-reviewer.md',
   'ai/adapters/cursor.md',
   'ai/adapters/codex.md',
   'ai/adapters/chatgpt.md',
@@ -144,11 +149,165 @@ const workflowRequirements = [
   'Test Engineer role',
   'A missing story URL or ticket ID is not, by itself, a reason to skip branch preparation',
   'A pasted story is a valid primary source',
+  'Task Investigator',
+  'Investigation Verification',
+  'Implementation Verification',
+  'Review Verification',
+  'Test Verification',
+  'UI Verification',
+  'Final Verification',
+  'workflowCapabilities',
+  '## Status vocabulary',
+  '## Check ownership',
+  '## Complete verification workflow',
+  '## Shared engineering sequence',
+  '## Legacy installation sequence',
+  'sole owner of authoritative post-review verification',
+  'Smoke checks never substitute for Test Engineer gate evidence',
+  'Do not silently migrate a legacy installation',
 ];
 
 const workflow = read('ai/core/lifecycle.md');
 for (const phrase of workflowRequirements) {
   if (!workflow.includes(phrase)) fail('workflow missing: ' + phrase);
+}
+
+const handoff = read('ai/core/handoff-contract.md');
+const gates = read('ai/core/verification-gates.md');
+const taskStateTemplate = read('ai/templates/task-state.md');
+const requiredHandoffFields = [
+  'Task ID / Task Name', 'Current Agent', 'Previous Agent', 'Input Artifacts', 'Work Completed',
+  'Output Artifacts', 'Verification Performed', 'Evidence', 'Findings', 'Unresolved Issues', 'Next Agent',
+];
+for (const phrase of [...requiredHandoffFields, 'Status: `PASS`, `FAIL`, or `BLOCKED`', 'task-state.md']) {
+  if (!handoff.includes(phrase)) fail('handoff contract missing: ' + phrase);
+}
+for (const phrase of [
+  '## Context Handoff Contract',
+  'hints only',
+  'do not treat Implementer conclusions as proof',
+  '### Required structured report content',
+  '**Implementer** must emit:',
+  '**Reviewer** must emit:',
+  '**Test Engineer** must emit:',
+  'optional smoke commands executed',
+  'Smoke evidence never substitutes for Test Engineer verification',
+  'full command outputs, full review findings, full implementation summaries, and full acceptance-criteria text',
+]) {
+  if (!handoff.includes(phrase)) fail('handoff contract missing Context Handoff Contract phrase: ' + phrase);
+}
+for (const field of [
+  'Task ID / Name:', 'Scope:', 'Acceptance Criteria:', 'Current Stage:', 'Current Agent:',
+  'Previous Stage Status:', 'Completed Stages:', 'Pending Stages:', 'Verification Results:', 'Reports:',
+  'Open Findings:', 'Blockers:', 'Final Delivery Status:',
+]) {
+  if (!taskStateTemplate.includes(field)) fail('task-state template missing: ' + field);
+}
+for (const phrase of [
+  'routing index',
+  'full command outputs, full review findings, full implementation summaries, or full acceptance-criteria text',
+  'Changed Files',
+  'AC Coverage Index',
+  'Command Ledger',
+]) {
+  if (!taskStateTemplate.includes(phrase)) fail('task-state template missing Context Handoff phrase: ' + phrase);
+}
+
+const taskRoot = path.join(root, '.agentic', 'tasks');
+function markdownField(text, field) {
+  const prefix = field.toLowerCase() + ':';
+  for (const rawLine of text.split(/\r?\n/)) {
+    const line = rawLine
+      .trim()
+      .replace(/^[-*]\s*/, '')
+      .replace(/^#+\s*/, '')
+      .replaceAll('**', '')
+      .trim();
+    if (line.toLowerCase().startsWith(prefix)) return line.slice(prefix.length).trim();
+  }
+  return null;
+}
+
+if (fs.existsSync(taskRoot)) {
+  for (const taskName of fs.readdirSync(taskRoot)) {
+    const statePath = path.join(taskRoot, taskName, 'task-state.md');
+    if (!fs.existsSync(statePath)) continue;
+    const state = fs.readFileSync(statePath, 'utf8');
+    const stateTaskId = markdownField(state, 'Task ID / Name');
+    const reportRefs = [...state.matchAll(/0[1-6]-[a-z0-9-]+(?:-r\d+)?\.md/gi)].map((match) => match[0]);
+    for (const report of reportRefs) {
+      const reportPath = path.join(path.dirname(statePath), report);
+      if (!fs.existsSync(reportPath)) {
+        fail('task state references missing report: ' + report);
+        continue;
+      }
+      const reportText = fs.readFileSync(reportPath, 'utf8');
+      const reportValues = new Map(requiredHandoffFields.map((field) => [field, markdownField(reportText, field)]));
+      const missingFields = requiredHandoffFields.filter((field) => !reportValues.get(field));
+      const reportStatus = markdownField(reportText, 'Status');
+      if (missingFields.length > 0 || !/^(PASS|FAIL|BLOCKED)$/.test(reportStatus ?? '')) {
+        fail('task state references invalid handoff report: ' + report);
+        continue;
+      }
+      if (!stateTaskId || reportValues.get('Task ID / Task Name') !== stateTaskId) {
+        fail('task state and report task identity differ: ' + report);
+      }
+      const evidence = reportValues.get('Evidence');
+      if (!evidence || /^(?:none|n\/?a|tbd|unknown|-+)$/i.test(evidence)) {
+        fail('task state references report without usable evidence: ' + report);
+      }
+    }
+    if (/\bPASS\b/.test(state) && reportRefs.length === 0) fail('task state records PASS without a stage report: ' + statePath);
+  }
+}
+for (const phrase of [
+  'PASS',
+  'FAIL',
+  'BLOCKED',
+  'Code Reviewer `FAIL`',
+  'Test Engineer `FAIL`',
+  'UI Reviewer `FAIL`',
+  'optional smoke-check evidence',
+  'Smoke checks never replace Test Engineer verification',
+  'Sole owner of authoritative post-review verification',
+]) {
+  if (!gates.includes(phrase)) fail('verification gates missing: ' + phrase);
+}
+if (!gates.includes('The next stage must not start after `FAIL` or `BLOCKED`')) {
+  fail('verification gates allow progression after FAIL or BLOCKED');
+}
+if (!gates.includes('UI Reviewer is skipped only when')) fail('UI Reviewer is not conditional');
+const orderedStages = ['Task Investigator', 'Implementer', 'Code Reviewer', 'Test Engineer', 'UI Reviewer', 'Final verification'];
+let previousStageIndex = -1;
+for (const stage of orderedStages) {
+  const index = gates.indexOf('| ' + stage + ' |');
+  if (index < 0 || index <= previousStageIndex) fail('workflow gate order invalid at ' + stage);
+  previousStageIndex = index;
+}
+for (const file of ['ai/agents/task-investigator.md', 'ai/agents/implementer.md', 'ai/agents/code-reviewer.md', 'ai/agents/test-engineer.md', 'ai/agents/ui-reviewer.md']) {
+  const role = read(file);
+  if (!role.includes('task-state.md')) fail(file + ' does not reference task state');
+  if (!role.includes('ai/core/handoff-contract.md')) fail(file + ' does not reference the handoff contract');
+}
+if (!read('ai/agents/task-investigator.md').includes('do not modify implementation')) {
+  fail('Task Investigator is not implementation-read-only');
+}
+for (const phrase of ['rendered UI', 'Figma', 'without directly performing it']) {
+  if (!read('ai/agents/ui-reviewer.md').includes(phrase)) fail('UI Reviewer missing: ' + phrase);
+}
+for (const file of ['ai/agents/task-investigator.md', 'ai/agents/code-reviewer.md', 'ai/agents/ui-reviewer.md']) {
+  if (!read(file).includes('parent-mediated persistence')) fail(file + ' lacks read-only artifact persistence');
+}
+for (const phrase of [
+  'Conversation summaries are not evidence',
+  'Context Handoff Contract minimum fields',
+  'When `handoff-v1` is enabled, pass only the Context Handoff Contract minimum fields',
+  'When `handoff-v1` is not enabled, pass the ticket text, acceptance criteria, branch name',
+]) {
+  if (!workflow.includes(phrase)) fail('lifecycle missing Context Handoff phrase: ' + phrase);
+}
+if (/may reference Test Report/i.test(workflow)) {
+  fail('lifecycle final report evidence allows referencing Test Report instead of inline evidence');
 }
 
 const passContract = 'no category A or B finding remains open';
@@ -174,6 +333,39 @@ requireExactlyOnce(
 requireExactlyOnce(workflow, notRunContract, 'lifecycle NOT RUN status effect missing or duplicated');
 requireExactlyOnce(workflow, blockedCheckContract, 'lifecycle BLOCKED status effect missing or duplicated');
 requireExactlyOnce(workflow, notApplicableContract, 'lifecycle NOT APPLICABLE contract missing or duplicated');
+
+for (const phrase of [
+  'Independently inspect the actual Git diff',
+  'Implementer reports and risk or reviewer-focus hints are never evidence of correctness',
+]) {
+  if (!reviewerText.includes(phrase)) fail('code-reviewer missing independence phrase: ' + phrase);
+}
+const implementerRole = read('ai/agents/implementer.md');
+const implementerExpectedOutput = implementerRole.includes('## Expected output')
+  ? implementerRole.slice(implementerRole.indexOf('## Expected output'))
+  : '';
+for (const phrase of [
+  'Files changed',
+  'Acceptance criteria covered',
+  'Optional smoke commands executed, exit codes',
+  'Known risks and reviewer focus areas',
+]) {
+  if (!implementerExpectedOutput.includes(phrase)) {
+    fail('implementer missing top-level expected output phrase: ' + phrase);
+  }
+}
+for (const phrase of [
+  'When `handoff-v1` is enabled: an immutable Implementation Report',
+  'optional smoke commands executed',
+  'exit codes',
+  'Smoke checks never satisfy authoritative post-review verification',
+  'Do not treat smoke checks as Test Engineer gate evidence',
+]) {
+  if (!implementerRole.includes(phrase)) fail('implementer missing structured handoff phrase: ' + phrase);
+}
+for (const phrase of ['acceptance-criteria coverage', 'regression risks', 'required corrections']) {
+  if (!reviewerText.includes(phrase)) fail('code-reviewer missing structured requirement: ' + phrase);
+}
 
 for (const [file, text] of [
   ['ai/agents/code-reviewer.md', reviewerText],
@@ -204,6 +396,18 @@ rejectPatterns(workflow.toLowerCase(), 'ai/core/lifecycle.md', [
 
 const testEngineer = read('ai/agents/test-engineer.md');
 const testingRule = read('ai/rules/testing-and-quality.md');
+for (const phrase of ['test selection rationale', 'untested acceptance criteria']) {
+  if (!testEngineer.includes(phrase)) fail('test-engineer missing structured requirement: ' + phrase);
+}
+for (const phrase of [
+  'Independently determine test scope',
+  'Do not narrow testing merely to reduce token usage',
+  'sole owner of authoritative post-review verification',
+  'not a substitute for your checks',
+  'No required profile check may be removed, weakened, or skipped',
+]) {
+  if (!testEngineer.includes(phrase)) fail('test-engineer missing independence phrase: ' + phrase);
+}
 if (!testEngineer.includes('`NOT RUN` and `BLOCKED` are never `PASSED`')) {
   fail('test engineer status contract missing');
 }
@@ -238,6 +442,43 @@ requireExactlyOnce(
   finalReportEvidenceContract,
   'lifecycle final report command and failure evidence contract missing or duplicated'
 );
+
+const readme = read('ai/README.md');
+for (const phrase of [
+  'Load instructions by phase',
+  '### Bootstrap (before the first application edit)',
+  '### Implement',
+  '### Review',
+  '### Test',
+  '### Deliver',
+  'ai/rules/git-and-delivery.md` before staging or committing',
+]) {
+  if (!readme.includes(phrase)) fail('ai/README.md missing phase-indexed read phrase: ' + phrase);
+}
+
+const minimalImplementation = read('ai/rules/minimal-implementation.md');
+for (const phrase of [
+  'Optionally run targeted smoke checks when useful',
+  'authoritative post-review verification suite',
+  'Test Engineer owns that suite',
+]) {
+  if (!minimalImplementation.includes(phrase)) {
+    fail('minimal-implementation missing smoke/check-ownership phrase: ' + phrase);
+  }
+}
+if (/Run the relevant tests and checks\.?/.test(minimalImplementation)) {
+  fail('minimal-implementation still requires Implementer to run the full relevant checks suite');
+}
+
+const evidenceDoc = read('ai/core/evidence.md');
+for (const phrase of [
+  'Status vocabulary',
+  'Implementer smoke output is never authoritative post-review verification',
+  'Test Engineer must still execute every applicable profile check',
+]) {
+  if (!evidenceDoc.includes(phrase)) fail('evidence missing check-ownership phrase: ' + phrase);
+}
+
 rejectPatterns(workflow.toLowerCase(), 'ai/core/lifecycle.md', [
   [
     /final reports?[^.\n]{0,100}(?:\b(?:may|can)\b(?:(?!\b(?:not|never)\b)[^.\n]){0,30}\bomit\b|\b(?:are|is)\s+(?:explicitly\s+)?(?:allowed|permitted)\s+to\s+omit\b)[^.\n]{0,100}(?:exact commands?|exit codes?|concise (?:failure )?evidence)/i,
@@ -513,6 +754,8 @@ if (!workflow.includes('After approval, commit only approved groups with explici
     'ai/templates/cursor/agents/implementer.md': 'ai/agents/implementer.md',
     'ai/templates/cursor/agents/code-reviewer.md': 'ai/agents/code-reviewer.md',
     'ai/templates/cursor/agents/test-engineer.md': 'ai/agents/test-engineer.md',
+    'ai/templates/cursor/agents/task-investigator.md': 'ai/agents/task-investigator.md',
+    'ai/templates/cursor/agents/ui-reviewer.md': 'ai/agents/ui-reviewer.md',
   };
 
   const alwaysApplyTrue = [
@@ -602,6 +845,8 @@ const tomlFiles = {
   '.codex/agents/implementer.toml': 'implementer',
   '.codex/agents/code-reviewer.toml': 'code-reviewer',
   '.codex/agents/test-engineer.toml': 'test-engineer',
+  '.codex/agents/task-investigator.toml': 'task-investigator',
+  '.codex/agents/ui-reviewer.toml': 'ui-reviewer',
 };
 for (const [file, name] of Object.entries(tomlFiles)) {
   const text = read(file);
@@ -613,10 +858,19 @@ for (const [file, name] of Object.entries(tomlFiles)) {
 if (!read('.codex/agents/code-reviewer.toml').includes('sandbox_mode = "read-only"')) {
   fail('code-reviewer toml is not read-only');
 }
+for (const file of ['.codex/agents/task-investigator.toml', '.codex/agents/ui-reviewer.toml']) {
+  if (!read(file).includes('sandbox_mode = "read-only"')) fail(file + ' must be read-only');
+}
 
 const cursorAdapter = read('ai/adapters/cursor.md');
 for (const phrase of ['getAccessibleAtlassianResources', 'getJiraIssue', 'subagent_type', 'Single-agent fallback']) {
   if (!cursorAdapter.includes(phrase)) fail('cursor adapter missing ' + phrase);
+}
+const contextHandoffMinimumFields = 'Context Handoff Contract minimum fields';
+for (const file of ['ai/adapters/cursor.md', 'ai/adapters/codex.md']) {
+  if (!read(file).includes(contextHandoffMinimumFields)) {
+    fail(file + ' missing Context Handoff Contract minimum fields');
+  }
 }
 
 const scanRoots = ['ai', path.join('.cursor', 'rules'), path.join('.cursor', 'agents'), path.join('.codex', 'agents')];
@@ -651,6 +905,8 @@ const consumerOwnedAiPaths = new Set([
   'ai/project/profile.json',
   'ai/project/profile.md',
   'ai/install/conflict-report.json',
+  'ai/install/managed-state.json',
+  'ai/install/update-journal.json',
 ]);
 
 for (const file of scanFiles) {
@@ -690,6 +946,20 @@ if (!profile) {
   }
   if (profile.tickets?.provider === undefined || profile.tickets?.required === undefined) {
     fail('profile missing tickets.provider or tickets.required');
+  }
+  if (profile.workflowCapabilities !== undefined) {
+    if (!Array.isArray(profile.workflowCapabilities)) fail('profile workflowCapabilities must be an array');
+    else {
+      const capabilities = new Set(profile.workflowCapabilities);
+      for (const capability of capabilities) {
+        if (!['handoff-v1', 'verification-gates-v1'].includes(capability)) {
+          fail('profile has unknown workflow capability ' + capability);
+        }
+      }
+      if (capabilities.has('verification-gates-v1') && !capabilities.has('handoff-v1')) {
+        fail('verification-gates-v1 requires handoff-v1');
+      }
+    }
   }
 }
 
@@ -816,6 +1086,183 @@ if (process.argv.includes('--self-test')) {
       expected: 0,
     },
     {
+      name: 'handoff-required-field-missing',
+      expected: 1,
+      file: 'ai/core/handoff-contract.md',
+      replace: ['- Unresolved Issues', '- Open Items'],
+    },
+    {
+      name: 'context-handoff-heading-missing',
+      expected: 1,
+      file: 'ai/core/handoff-contract.md',
+      replace: ['## Context Handoff Contract', '## Legacy Handoff Notes'],
+    },
+    {
+      name: 'task-state-routing-index-missing',
+      expected: 1,
+      file: 'ai/templates/task-state.md',
+      replace: ['routing index', 'status dump'],
+    },
+    {
+      name: 'reviewer-independence-phrase-missing',
+      expected: 1,
+      file: 'ai/agents/code-reviewer.md',
+      replace: [
+        'Implementer reports and risk or reviewer-focus hints are never evidence of correctness',
+        'Implementer reports may be treated as sufficient evidence of correctness',
+      ],
+    },
+    {
+      name: 'code-reviewer-structured-requirement-missing',
+      expected: 1,
+      file: 'ai/agents/code-reviewer.md',
+      replace: ['acceptance-criteria coverage', 'optional coverage notes'],
+    },
+    {
+      name: 'test-engineer-structured-requirement-missing',
+      expected: 1,
+      file: 'ai/agents/test-engineer.md',
+      replace: ['test selection rationale', 'optional selection notes'],
+    },
+    {
+      name: 'implementer-top-level-expected-output-missing',
+      expected: 1,
+      file: 'ai/agents/implementer.md',
+      replace: ['Files changed', 'Touched paths'],
+    },
+    {
+      name: 'lifecycle-handoff-v1-minimum-fields-path-missing',
+      expected: 1,
+      file: 'ai/core/lifecycle.md',
+      replace: [
+        'When `handoff-v1` is enabled, pass only the Context Handoff Contract minimum fields',
+        'When handoff is available, optionally summarize prior work',
+      ],
+    },
+    {
+      name: 'lifecycle-legacy-payload-path-missing',
+      expected: 1,
+      file: 'ai/core/lifecycle.md',
+      replace: [
+        'When `handoff-v1` is not enabled, pass the ticket text, acceptance criteria, branch name',
+        'When handoff is unavailable, rely on chat context alone',
+      ],
+    },
+    {
+      name: 'lifecycle-status-vocabulary-missing',
+      expected: 1,
+      file: 'ai/core/lifecycle.md',
+      replace: ['## Status vocabulary', '## Status notes'],
+    },
+    {
+      name: 'lifecycle-check-ownership-missing',
+      expected: 1,
+      file: 'ai/core/lifecycle.md',
+      replace: ['## Check ownership', '## Check notes'],
+    },
+    {
+      name: 'lifecycle-legacy-sequence-missing',
+      expected: 1,
+      file: 'ai/core/lifecycle.md',
+      replace: ['## Legacy installation sequence', '## Deprecated installation notes'],
+    },
+    {
+      name: 'lifecycle-smoke-substitute-ban-missing',
+      expected: 1,
+      file: 'ai/core/lifecycle.md',
+      replace: [
+        'Smoke checks never substitute for Test Engineer gate evidence',
+        'Smoke checks may inform later verification',
+      ],
+    },
+    {
+      name: 'implementer-smoke-gate-evidence-ban-missing',
+      expected: 1,
+      file: 'ai/agents/implementer.md',
+      replace: [
+        'Do not treat smoke checks as Test Engineer gate evidence',
+        'Smoke checks may count as Test Engineer gate evidence',
+      ],
+    },
+    {
+      name: 'test-engineer-not-sole-owner',
+      expected: 1,
+      file: 'ai/agents/test-engineer.md',
+      replace: [
+        'sole owner of authoritative post-review verification',
+        'shared owner of optional post-review verification',
+      ],
+    },
+    {
+      name: 'readme-phase-indexed-bootstrap-missing',
+      expected: 1,
+      file: 'ai/README.md',
+      replace: ['### Bootstrap (before the first application edit)', '### Getting started'],
+    },
+    {
+      name: 'minimal-implementation-requires-full-check-suite',
+      expected: 1,
+      file: 'ai/rules/minimal-implementation.md',
+      replace: [
+        'Optionally run targeted smoke checks when useful. Do not treat them as the authoritative post-review verification suite; the Test Engineer owns that suite per `ai/core/lifecycle.md`.',
+        'Run the relevant tests and checks.',
+      ],
+    },
+    {
+      name: 'gates-allow-smoke-to-replace-test-engineer',
+      expected: 1,
+      file: 'ai/core/verification-gates.md',
+      replace: [
+        'Smoke checks never replace Test Engineer verification',
+        'Smoke checks may replace Test Engineer verification',
+      ],
+    },
+    {
+      name: 'evidence-smoke-authority-ban-missing',
+      expected: 1,
+      file: 'ai/core/evidence.md',
+      replace: [
+        'Implementer smoke output is never authoritative post-review verification',
+        'Implementer smoke output may serve as authoritative post-review verification',
+      ],
+    },
+    {
+      name: 'adapter-context-handoff-minimum-fields-missing',
+      expected: 1,
+      file: 'ai/adapters/cursor.md',
+      replace: ['Context Handoff Contract minimum fields', 'optional chat summary fields'],
+    },
+    {
+      name: 'gate-allows-progression-after-fail',
+      expected: 1,
+      file: 'ai/core/verification-gates.md',
+      replace: ['The next stage must not start after `FAIL` or `BLOCKED`', 'The next stage may start after `FAIL` or `BLOCKED`'],
+    },
+    {
+      name: 'ui-reviewer-conditional-contract-missing',
+      expected: 1,
+      file: 'ai/core/verification-gates.md',
+      replace: ['UI Reviewer is skipped only when', 'UI Reviewer is always required when'],
+    },
+    {
+      name: 'workflow-stage-order-invalid',
+      expected: 1,
+      file: 'ai/core/verification-gates.md',
+      replace: ['| Task Investigator |', '| Deferred Investigator |'],
+    },
+    {
+      name: 'task-state-reference-missing',
+      expected: 1,
+      file: 'ai/agents/task-investigator.md',
+      replace: ['`task-state.md`', '`status.md`'],
+    },
+    {
+      name: 'task-state-template-reports-field-missing',
+      expected: 1,
+      file: 'ai/templates/task-state.md',
+      replace: ['- Reports:', '- Evidence Index:'],
+    },
+    {
       name: 'reviewer-pass-with-open-a',
       expected: 1,
       file: 'ai/agents/code-reviewer.md',
@@ -939,6 +1386,13 @@ if (process.argv.includes('--self-test')) {
       expected: 1,
       file: 'ai/core/lifecycle.md',
       append: '\nFinal reports may omit exact commands, exit codes, and concise failure evidence.\n',
+    },
+    {
+      name: 'final-report-evidence-may-reference-test-report',
+      expected: 1,
+      file: 'ai/core/lifecycle.md',
+      append:
+        '\nThe Final Report may reference Test Report sections for passed checks, but the exact command, exit code, and concise evidence must remain available in the task artifacts.\n',
     },
     {
       name: 'translation-rendering-distinction-missing',

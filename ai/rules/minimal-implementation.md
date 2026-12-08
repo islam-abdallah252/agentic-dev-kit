@@ -39,5 +39,5 @@ If a simpler solution satisfies the requirements, choose the simpler solution. A
 2. Identify the minimum required changes before editing.
 3. Implement only those changes.
 4. Review the diff for unnecessary complexity and unrelated modifications.
-5. Run the relevant tests and checks.
+5. Optionally run targeted smoke checks when useful. Do not treat them as the authoritative post-review verification suite; the Test Engineer owns that suite per `ai/core/lifecycle.md`.
 6. Report complexity that was genuinely necessary and explain why.

@@ -1,5 +1,7 @@
 import { spawnSync } from 'child_process';
+import crypto from 'crypto';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 
 const portablePaths = [
@@ -28,6 +30,8 @@ const excluded = new Set([
   'ai/project/profile.md',
   'ai/project/discovery-report.json',
   'ai/install/conflict-report.json',
+  'ai/install/managed-state.json',
+  'ai/install/update-journal.json',
 ]);
 
 const cursorTemplates = [
@@ -43,6 +47,32 @@ const cursorTemplates = [
   ['ai/templates/cursor/agents/implementer.md', '.cursor/agents/implementer.md', null],
   ['ai/templates/cursor/agents/code-reviewer.md', '.cursor/agents/code-reviewer.md', null],
   ['ai/templates/cursor/agents/test-engineer.md', '.cursor/agents/test-engineer.md', null],
+  ['ai/templates/cursor/agents/task-investigator.md', '.cursor/agents/task-investigator.md', null],
+  ['ai/templates/cursor/agents/ui-reviewer.md', '.cursor/agents/ui-reviewer.md', null],
+];
+
+const workflowCapabilities = ['handoff-v1', 'verification-gates-v1'];
+const stateRelative = 'ai/install/managed-state.json';
+const reportRelative = 'ai/install/conflict-report.json';
+const journalRelative = 'ai/install/update-journal.json';
+const requiredSourceFiles = [
+  'ai/CORE_VERSION', 'ai/README.md', 'ai/validate.mjs', 'ai/portability-self-test.mjs',
+  'ai/core/README.md', 'ai/core/lifecycle.md', 'ai/core/issue-tracker.md', 'ai/core/evidence.md',
+  'ai/core/handoff-contract.md', 'ai/core/verification-gates.md', 'ai/agents/task-investigator.md',
+  'ai/agents/implementer.md', 'ai/agents/code-reviewer.md', 'ai/agents/test-engineer.md', 'ai/agents/ui-reviewer.md',
+  'ai/adapters/cursor.md', 'ai/adapters/codex.md', 'ai/adapters/chatgpt.md', 'ai/adapters/generic.md',
+  'ai/install/bootstrap.mjs', 'ai/install/cli.mjs', 'ai/install/legacy-baselines.json',
+  'ai/install/README.md', 'ai/install/QUICKSTART.md', 'ai/install/task-branch-guard.mjs',
+  'ai/project/SCHEMA.md', 'ai/templates/task-state.md', 'ai/workflows/development-lifecycle.md',
+  'ai/rules/project-context.md', 'ai/rules/angular-typescript.md', 'ai/rules/ui-html.md', 'ai/rules/ui-scss.md',
+  'ai/rules/testing-and-quality.md', 'ai/rules/jira-and-branch.md', 'ai/rules/git-and-delivery.md',
+  'ai/rules/minimal-implementation.md', 'ai/discovery/discover.mjs', 'ai/discovery/generate-profile.mjs',
+  'ai/discovery/README.md', 'ai/lib/policy.mjs', 'ai/lib/task-input.mjs', 'ai/profiles/README.md',
+  'ai/profiles/angular-typescript.md', 'ai/profiles/angular-html.md', 'ai/profiles/angular-scss.md',
+  'ai/profiles/node.md', 'ai/profiles/python.md', 'AGENTS.md', 'rules/ticket-branch.md',
+  '.codex/agents/task-investigator.toml',
+  '.codex/agents/implementer.toml', '.codex/agents/code-reviewer.toml', '.codex/agents/test-engineer.toml',
+  '.codex/agents/ui-reviewer.toml',
 ];
 
 function readActiveProfiles(targetRoot) {
@@ -81,89 +111,231 @@ function isKitOwnedPath(normalized) {
   return false;
 }
 
-function copyEntry(sourceRoot, targetRoot, relative, conflicts, updated, update) {
-  if (excluded.has(relative.replace(/\\/g, '/'))) return;
-  if (isMacMetadata(relative)) return;
-  const from = path.join(sourceRoot, relative);
-  const to = path.join(targetRoot, relative);
-  if (!fs.existsSync(from)) return;
-  const stat = fs.statSync(from);
-  if (stat.isDirectory()) {
-    for (const entry of fs.readdirSync(from)) {
-      copyEntry(sourceRoot, targetRoot, path.join(relative, entry), conflicts, updated, update);
-    }
-    return;
-  }
-  const normalized = relative.replace(/\\/g, '/');
-  if (
-    excluded.has(normalized) ||
-    normalized.startsWith('ai/project/profile') ||
-    normalized.endsWith('discovery-report.json') ||
-    normalized.endsWith('conflict-report.json')
-  ) {
-    return;
-  }
-  fs.mkdirSync(path.dirname(to), { recursive: true });
-  if (!fs.existsSync(to)) {
-    fs.copyFileSync(from, to);
-    return;
-  }
-  const current = fs.readFileSync(to);
-  const incoming = fs.readFileSync(from);
-  if (current.equals(incoming)) return;
-  if (update && isKitOwnedPath(normalized)) {
-    fs.copyFileSync(from, to);
-    updated.push(normalized);
-    return;
-  }
-  conflicts.push(normalized);
+function sha256(value) {
+  return crypto.createHash('sha256').update(value).digest('hex');
 }
 
-function collectObsolete(sourceRoot, targetRoot) {
-  const obsolete = [];
+function normalized(relative) {
+  return relative.replace(/\\/g, '/');
+}
+
+function addSourceEntry(sourceRoot, relative, entries) {
+  const rel = normalized(relative);
+  if (excluded.has(rel) || isMacMetadata(rel)) return;
+  const absolute = path.join(sourceRoot, rel);
+  if (!fs.existsSync(absolute)) return;
+  const stat = fs.statSync(absolute);
+  if (stat.isDirectory()) {
+    for (const name of fs.readdirSync(absolute)) addSourceEntry(sourceRoot, path.join(rel, name), entries);
+    return;
+  }
+  entries.set(rel, fs.readFileSync(absolute));
+}
+
+function sourceInventory(sourceRoot, activeProfiles, errors) {
+  const entries = new Map();
+  const cursorSourceFiles = cursorTemplates.map(([fromRel]) => fromRel);
+  for (const relative of [...portablePaths, ...requiredSourceFiles, ...cursorSourceFiles]) {
+    if (!fs.existsSync(path.join(sourceRoot, relative))) {
+      errors.push({ path: normalized(relative), message: 'required source path is missing' });
+    }
+  }
   for (const relative of portablePaths) {
-    if (relative === 'AGENTS.md') continue;
-    collectObsoleteEntry(sourceRoot, targetRoot, relative, obsolete);
-  }
-  return obsolete;
-}
-
-function collectObsoleteEntry(sourceRoot, targetRoot, relative, obsolete) {
-  const to = path.join(targetRoot, relative);
-  if (!fs.existsSync(to) || isMacMetadata(relative)) return;
-  const stat = fs.statSync(to);
-  if (stat.isDirectory()) {
-    for (const entry of fs.readdirSync(to)) {
-      collectObsoleteEntry(sourceRoot, targetRoot, path.join(relative, entry), obsolete);
+    try {
+      addSourceEntry(sourceRoot, relative, entries);
+    } catch (error) {
+      errors.push({ path: normalized(relative), message: String(error.message ?? error) });
     }
-    return;
   }
-  const normalized = relative.replace(/\\/g, '/');
-  if (!isKitOwnedPath(normalized)) return;
-  if (!fs.existsSync(path.join(sourceRoot, normalized))) obsolete.push(normalized);
-}
-
-function materializeCursorAdapters(sourceRoot, targetRoot, conflicts, activeProfiles) {
   const copiedAngularProfiles = [];
   for (const [fromRel, toRel, requiredProfile] of cursorTemplates) {
     if (requiredProfile && !activeProfiles.has(requiredProfile)) continue;
-    const from = path.join(sourceRoot, fromRel);
-    if (!fs.existsSync(from)) {
-      throw new Error('missing cursor template ' + fromRel);
+    try {
+      const from = path.join(sourceRoot, fromRel);
+      if (!fs.existsSync(from)) throw new Error('missing cursor template ' + fromRel);
+      entries.set(toRel, fs.readFileSync(from));
+      if (requiredProfile) copiedAngularProfiles.push(requiredProfile);
+    } catch (error) {
+      errors.push({ path: toRel, message: String(error.message ?? error) });
     }
-    const to = path.join(targetRoot, toRel);
-    fs.mkdirSync(path.dirname(to), { recursive: true });
-    if (requiredProfile) copiedAngularProfiles.push(requiredProfile);
-    if (!fs.existsSync(to)) {
-      fs.copyFileSync(from, to);
-      continue;
-    }
-    const current = fs.readFileSync(to);
-    const incoming = fs.readFileSync(from);
-    if (current.equals(incoming)) continue;
-    conflicts.push(toRel);
   }
-  return copiedAngularProfiles;
+  return { entries, copiedAngularProfiles };
+}
+
+function readJson(absolute) {
+  return JSON.parse(fs.readFileSync(absolute, 'utf8'));
+}
+
+function readOwnership(sourceRoot, targetRoot, previousVersion) {
+  const statePath = path.join(targetRoot, stateRelative);
+  if (fs.existsSync(statePath)) {
+    try {
+      const state = readJson(statePath);
+      if (state && state.files && typeof state.files === 'object') return state.files;
+    } catch {
+      return {};
+    }
+  }
+  const legacyPath = path.join(sourceRoot, 'ai', 'install', 'legacy-baselines.json');
+  if (!fs.existsSync(legacyPath) || !previousVersion) return {};
+  try {
+    return readJson(legacyPath)?.versions?.[previousVersion]?.files ?? {};
+  } catch {
+    return {};
+  }
+}
+
+function installedVersion(existingProfile, targetRoot) {
+  const configured = String(existingProfile?.coreVersion ?? '').trim();
+  if (configured) return configured;
+  try {
+    const legacy = fs.readFileSync(path.join(targetRoot, 'ai', 'CORE_VERSION'), 'utf8').trim();
+    return legacy || null;
+  } catch {
+    return null;
+  }
+}
+
+function hashIsOwned(ownership, relative, current) {
+  const accepted = ownership[relative];
+  if (!accepted) return false;
+  const hashes = Array.isArray(accepted) ? accepted : [accepted];
+  return hashes.includes(sha256(current));
+}
+
+function textEquivalent(left, right) {
+  if (left.includes(0) || right.includes(0)) return false;
+  return left.toString('utf8').replaceAll('\r\n', '\n') === right.toString('utf8').replaceAll('\r\n', '\n');
+}
+
+function blockingParent(targetRoot, relative) {
+  const parts = relative.split('/');
+  for (let index = 1; index < parts.length; index += 1) {
+    const candidate = path.join(targetRoot, ...parts.slice(0, index));
+    if (fs.existsSync(candidate) && !fs.statSync(candidate).isDirectory()) return normalized(parts.slice(0, index).join('/'));
+  }
+  return null;
+}
+
+function resolveInside(root, relative) {
+  if (path.isAbsolute(relative)) throw new Error('journal path must be relative: ' + relative);
+  const resolvedRoot = path.resolve(root);
+  const resolved = path.resolve(resolvedRoot, relative);
+  if (resolved !== resolvedRoot && !resolved.startsWith(resolvedRoot + path.sep)) {
+    throw new Error('journal path escapes its root: ' + relative);
+  }
+  return resolved;
+}
+
+function verifiedBackupRoot(value) {
+  const resolved = path.resolve(String(value ?? ''));
+  const prefix = path.resolve(os.tmpdir(), 'agentic-dev-kit-backup-');
+  if (!resolved.startsWith(prefix) || resolved === path.resolve(os.tmpdir())) {
+    throw new Error('invalid update backup path');
+  }
+  return resolved;
+}
+
+function recoverInterruptedUpdate(targetRoot) {
+  const journalPath = path.join(targetRoot, journalRelative);
+  if (!fs.existsSync(journalPath)) return false;
+  const journal = readJson(journalPath);
+  if (!Array.isArray(journal.entries)) throw new Error('invalid update journal entries');
+  const backupRoot = verifiedBackupRoot(journal.backupRoot);
+  for (const entry of [...journal.entries].reverse()) {
+    const target = resolveInside(targetRoot, entry.path);
+    if (entry.existed) {
+      const backup = resolveInside(backupRoot, entry.path);
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.copyFileSync(backup, target);
+    } else {
+      fs.rmSync(target, { force: true });
+    }
+  }
+  fs.rmSync(backupRoot, { recursive: true, force: true });
+  fs.rmSync(journalPath, { force: true });
+  return true;
+}
+
+function writeAtomic(absolute, contents) {
+  fs.mkdirSync(path.dirname(absolute), { recursive: true });
+  const temporary = absolute + '.agentic-upgrade-' + process.pid;
+  fs.writeFileSync(temporary, contents);
+  fs.renameSync(temporary, absolute);
+}
+
+function applyTransaction(targetRoot, changes, { failAfterApply = null, failRollback = false } = {}) {
+  if (changes.length === 0) {
+    return { rollbackAttempted: false, rollbackSucceeded: null, recoveryPath: null, backupPath: null, appliedPaths: [] };
+  }
+  const backupRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'agentic-dev-kit-backup-'));
+  const journalPath = path.join(targetRoot, journalRelative);
+  const entries = [];
+  const appliedPaths = [];
+  try {
+    for (const change of changes) {
+      const target = path.join(targetRoot, change.path);
+      const existed = fs.existsSync(target) && fs.statSync(target).isFile();
+      entries.push({ path: change.path, existed });
+      if (existed) {
+        const backup = path.join(backupRoot, change.path);
+        fs.mkdirSync(path.dirname(backup), { recursive: true });
+        fs.copyFileSync(target, backup);
+      }
+    }
+    writeAtomic(journalPath, JSON.stringify({ version: 1, backupRoot, entries }, null, 2) + '\n');
+    let appliedCount = 0;
+    for (const change of changes) {
+      writeAtomic(path.join(targetRoot, change.path), change.contents);
+      appliedCount += 1;
+      appliedPaths.push(change.path);
+      if (failAfterApply !== null && appliedCount >= failAfterApply) throw new Error('injected apply failure');
+    }
+    fs.rmSync(journalPath, { force: true });
+    fs.rmSync(backupRoot, { recursive: true, force: true });
+    return {
+      rollbackAttempted: false,
+      rollbackSucceeded: null,
+      recoveryPath: null,
+      backupPath: null,
+      appliedPaths,
+    };
+  } catch (error) {
+    let rollbackError = null;
+    try {
+      if (failRollback) throw new Error('injected rollback failure');
+      if (fs.existsSync(journalPath)) recoverInterruptedUpdate(targetRoot);
+      else fs.rmSync(backupRoot, { recursive: true, force: true });
+    } catch (caughtRollbackError) {
+      rollbackError = caughtRollbackError;
+    }
+    if (rollbackError) {
+      return {
+        rollbackAttempted: true,
+        rollbackSucceeded: false,
+        recoveryPath: fs.existsSync(journalPath) ? journalPath : null,
+        backupPath: fs.existsSync(backupRoot) ? backupRoot : null,
+        appliedPaths,
+        error,
+        rollbackError,
+      };
+    }
+    return {
+      rollbackAttempted: true,
+      rollbackSucceeded: true,
+      recoveryPath: null,
+      backupPath: null,
+      appliedPaths,
+      error,
+      rollbackError: null,
+    };
+  }
+}
+
+function collectObsolete(incoming, ownership, targetRoot) {
+  return Object.keys(ownership).filter(
+    (relative) => isKitOwnedPath(relative) && !incoming.has(relative) && fs.existsSync(path.join(targetRoot, relative))
+  );
 }
 
 export function detectTargetBaseBranch(root) {
@@ -184,6 +356,7 @@ export function detectTargetBaseBranch(root) {
 export function skeletonProfile(version, base = 'unknown') {
   return {
     coreVersion: version,
+    workflowCapabilities: [...workflowCapabilities],
     project: { name: 'unknown', type: 'unknown' },
     packageManager: 'unknown',
     tickets: { provider: 'unknown', required: 'unknown' },
@@ -205,10 +378,12 @@ export const installerProfileDoc =
 
 function readKitVersion(sourceRoot, errors) {
   const pkgPath = path.join(sourceRoot, 'package.json');
+  let packageVersion = null;
   if (fs.existsSync(pkgPath)) {
     try {
       const version = String(JSON.parse(fs.readFileSync(pkgPath, 'utf8')).version ?? '').trim();
-      if (version) return version;
+      if (version) packageVersion = version;
+      else errors.push({ path: 'package.json', message: 'package.json version is missing or empty' });
     } catch (error) {
       errors.push({
         path: 'package.json',
@@ -216,13 +391,13 @@ function readKitVersion(sourceRoot, errors) {
       });
     }
   }
+  let coreVersion = null;
   try {
-    const version = fs.readFileSync(path.join(sourceRoot, 'ai', 'CORE_VERSION'), 'utf8').trim();
-    if (!version) {
+    coreVersion = fs.readFileSync(path.join(sourceRoot, 'ai', 'CORE_VERSION'), 'utf8').trim();
+    if (!coreVersion) {
       errors.push({ path: 'ai/CORE_VERSION', message: 'ai/CORE_VERSION is missing or empty' });
       return null;
     }
-    return version;
   } catch (error) {
     errors.push({
       path: 'ai/CORE_VERSION',
@@ -230,73 +405,182 @@ function readKitVersion(sourceRoot, errors) {
     });
     return null;
   }
+  if (packageVersion && packageVersion !== coreVersion) {
+    errors.push({ path: 'package.json', message: 'package.json version does not match ai/CORE_VERSION' });
+    return null;
+  }
+  return packageVersion ?? coreVersion;
 }
 
-export function install({ sourceRoot, targetRoot, update = false } = {}) {
-  const conflicts = [];
-  const errors = [];
-  const updated = [];
-  const activeProfiles = readActiveProfiles(targetRoot);
-  let copiedAngularProfiles = [];
-  for (const relative of portablePaths) {
-    try {
-      copyEntry(sourceRoot, targetRoot, relative, conflicts, updated, update);
-    } catch (error) {
-      errors.push({ path: relative.replace(/\\/g, '/'), message: String(error.message ?? error) });
-    }
-  }
+export function install({ sourceRoot, targetRoot, update = false, failAfterApply = null, failRollback = false } = {}) {
+  fs.mkdirSync(targetRoot, { recursive: true });
+  let recoveredInterruptedUpdate = false;
   try {
-    copiedAngularProfiles = materializeCursorAdapters(sourceRoot, targetRoot, conflicts, activeProfiles);
+    recoveredInterruptedUpdate = recoverInterruptedUpdate(targetRoot);
   } catch (error) {
-    errors.push({ path: '.cursor', message: String(error.message ?? error) });
+    const report = {
+      previousInstalledVersion: null, newInstalledVersion: null, coreVersion: null, filesAdded: [], filesUpdated: [],
+      filesPreserved: [], conflicts: [], errors: [{ path: journalRelative, message: String(error.message ?? error) }],
+      migrationStatus: 'recovery-failed', manualActions: ['Restore the files named in the update journal before retrying.'],
+      rollback: false, rollbackSucceeded: false, recoveryPath: path.join(targetRoot, journalRelative), backupPath: null,
+      updated: [], added: [], preserved: [], obsolete: [], appliedOrder: [], recoveredInterruptedUpdate: false,
+    };
+    writeAtomic(path.join(targetRoot, reportRelative), JSON.stringify(report, null, 2) + '\n');
+    return report;
   }
+  const errors = [];
   const version = readKitVersion(sourceRoot, errors);
+  const activeProfiles = readActiveProfiles(targetRoot);
+  const { entries: incoming, copiedAngularProfiles } = sourceInventory(sourceRoot, activeProfiles, errors);
   const profilePath = path.join(targetRoot, 'ai', 'project', 'profile.json');
   const profileDocPath = path.join(targetRoot, 'ai', 'project', 'profile.md');
   const branchBase = detectTargetBaseBranch(targetRoot);
-  let profileAction = 'left-existing';
-  if (version && !fs.existsSync(profilePath)) {
-    fs.mkdirSync(path.dirname(profilePath), { recursive: true });
-    fs.writeFileSync(profilePath, JSON.stringify(skeletonProfile(version, branchBase), null, 2) + '\n');
-    profileAction = 'created-unknowns';
-  } else if (fs.existsSync(profilePath)) {
+  let existingProfile = null;
+  if (fs.existsSync(profilePath)) {
+    try { existingProfile = readJson(profilePath); }
+    catch (error) { errors.push({ path: 'ai/project/profile.json', message: 'invalid profile: ' + String(error.message ?? error) }); }
+  }
+  const previousInstalledVersion = installedVersion(existingProfile, targetRoot);
+  const ownership = readOwnership(sourceRoot, targetRoot, previousInstalledVersion);
+  const conflicts = [];
+  const added = [];
+  const updated = [];
+  const preserved = [];
+  const changes = [];
+
+  for (const [relative, contents] of incoming) {
+    const target = path.join(targetRoot, relative);
+    if (!fs.existsSync(target)) {
+      const blocker = blockingParent(targetRoot, relative);
+      if (blocker) {
+        errors.push({ path: relative, message: 'parent path is not a directory: ' + blocker });
+        continue;
+      }
+      added.push(relative);
+      changes.push({ path: relative, contents });
+      continue;
+    }
+    let current;
     try {
-      const existing = JSON.parse(fs.readFileSync(profilePath, 'utf8'));
-      let changed = false;
-      if (version && branchBase !== 'unknown' && existing?.branch?.base === 'unknown') {
-        existing.branch.base = branchBase;
-        changed = true;
-        profileAction = 'refreshed-base';
-      }
-      if (update && version && errors.length === 0 && conflicts.length === 0 && existing.coreVersion !== version) {
-        existing.coreVersion = version;
-        changed = true;
-        if (profileAction === 'left-existing') profileAction = 'refreshed-version';
-      }
-      if (changed) fs.writeFileSync(profilePath, JSON.stringify(existing, null, 2) + '\n');
-    } catch {
-      // leave a malformed profile unchanged
+      if (!fs.statSync(target).isFile()) throw new Error('destination is not a file');
+      current = fs.readFileSync(target);
+    } catch (error) {
+      errors.push({ path: relative, message: String(error.message ?? error) });
+      continue;
+    }
+    if (current.equals(contents)) {
+      preserved.push(relative);
+      continue;
+    }
+    if (update && (hashIsOwned(ownership, relative, current) || textEquivalent(current, contents))) {
+      updated.push(relative);
+      changes.push({ path: relative, contents });
+    } else {
+      conflicts.push(relative);
+      preserved.push(relative);
     }
   }
-  if (!fs.existsSync(profileDocPath)) {
-    fs.mkdirSync(path.dirname(profileDocPath), { recursive: true });
-    fs.writeFileSync(profileDocPath, installerProfileDoc);
+
+  let profileAction = 'left-existing';
+  if (version && !existingProfile && !fs.existsSync(profilePath)) {
+    changes.push({ path: 'ai/project/profile.json', contents: JSON.stringify(skeletonProfile(version, branchBase), null, 2) + '\n', order: 2 });
+    added.push('ai/project/profile.json');
+    profileAction = 'created-unknowns';
+  } else if (existingProfile) {
+    const next = structuredClone(existingProfile);
+    let changed = false;
+    if (version && branchBase !== 'unknown' && next?.branch?.base === 'unknown') {
+      next.branch.base = branchBase;
+      changed = true;
+      profileAction = 'refreshed-base';
+    }
+    if (update && version) {
+      next.coreVersion = version;
+      next.workflowCapabilities = [...workflowCapabilities];
+      changed = JSON.stringify(next) !== JSON.stringify(existingProfile);
+      if (changed && profileAction === 'left-existing') profileAction = 'refreshed-version-and-capabilities';
+    }
+    if (changed) changes.push({ path: 'ai/project/profile.json', contents: JSON.stringify(next, null, 2) + '\n', order: 2 });
   }
-  const reportPath = path.join(targetRoot, 'ai', 'install', 'conflict-report.json');
+  if (!fs.existsSync(profileDocPath)) {
+    changes.push({ path: 'ai/project/profile.md', contents: installerProfileDoc });
+    added.push('ai/project/profile.md');
+  }
+
+  const ownedFiles = {};
+  for (const [relative, contents] of incoming) ownedFiles[relative] = sha256(contents);
+  const state = { installedVersion: version, workflowCapabilities: [...workflowCapabilities], files: ownedFiles };
+  changes.push({ path: stateRelative, contents: JSON.stringify(state, null, 2) + '\n', order: 1 });
+  changes.sort((left, right) => (left.order ?? 0) - (right.order ?? 0));
+
+  const obsolete = collectObsolete(incoming, ownership, targetRoot);
+  let rollback = false;
+  let rollbackSucceeded = null;
+  let recoveryPath = null;
+  let backupPath = null;
+  let appliedOrder = [];
+  let migrationStatus = 'succeeded';
+  if (errors.length > 0) migrationStatus = 'failed';
+  else if (conflicts.length > 0) migrationStatus = 'conflicts';
+  else {
+    const applied = applyTransaction(targetRoot, changes, { failAfterApply, failRollback });
+    rollback = applied.rollbackAttempted;
+    rollbackSucceeded = applied.rollbackSucceeded;
+    recoveryPath = applied.recoveryPath;
+    backupPath = applied.backupPath;
+    appliedOrder = applied.appliedPaths;
+    if (applied.error) {
+      errors.push({ path: 'transaction', message: String(applied.error.message ?? applied.error) });
+      if (applied.rollbackError) {
+        errors.push({ path: 'rollback', message: String(applied.rollbackError.message ?? applied.rollbackError) });
+        migrationStatus = 'recovery-failed';
+      } else {
+        migrationStatus = 'rolled-back';
+      }
+    }
+  }
+  if (migrationStatus === 'recovery-failed') {
+    const actuallyApplied = new Set(appliedOrder);
+    for (let index = added.length - 1; index >= 0; index -= 1) if (!actuallyApplied.has(added[index])) added.splice(index, 1);
+    for (let index = updated.length - 1; index >= 0; index -= 1) if (!actuallyApplied.has(updated[index])) updated.splice(index, 1);
+  } else if (migrationStatus !== 'succeeded') {
+    added.length = 0;
+    updated.length = 0;
+  }
+  const manualActions = [];
+  if (conflicts.length > 0) manualActions.push('Merge or restore the preserved conflicting files, then rerun --update.');
+  if (migrationStatus === 'recovery-failed') {
+    manualActions.push('Automatic rollback failed. Do not use the migrated workflow. Restore from recoveryPath and backupPath, then rerun --update.');
+  } else if (errors.length > 0) {
+    manualActions.push('Resolve the reported error and rerun --update; the previous working configuration was preserved or restored.');
+  }
   const report = {
+    previousInstalledVersion,
+    newInstalledVersion: migrationStatus === 'succeeded' ? version : previousInstalledVersion,
     coreVersion: version,
+    filesAdded: [...added],
+    filesUpdated: [...updated],
+    filesPreserved: [...new Set(preserved)],
     conflicts,
     errors,
+    migrationStatus,
+    manualActions,
     updated,
-    obsolete: collectObsolete(sourceRoot, targetRoot),
+    added,
+    preserved: [...new Set(preserved)],
+    obsolete,
     profileAction,
     branchBase,
     overwritten: [],
-    rollback: false,
+    rollback,
+    rollbackSucceeded,
+    recoveredInterruptedUpdate,
+    recoveryPath,
+    backupPath,
+    appliedOrder,
     angularCursorRulesCopied: copiedAngularProfiles,
   };
-  fs.mkdirSync(path.dirname(reportPath), { recursive: true });
-  fs.writeFileSync(reportPath, JSON.stringify(report, null, 2) + '\n');
+  writeAtomic(path.join(targetRoot, reportRelative), JSON.stringify(report, null, 2) + '\n');
   return report;
 }
 
@@ -390,10 +674,12 @@ function main() {
     for (const error of report.errors) {
       console.error('Bootstrap failed (exit 4): ' + error.path + ': ' + error.message);
     }
-    if (report.updated.length > 0) {
+    if (report.migrationStatus === 'recovery-failed') {
       console.error(
-        'Kit-owned files in updated were already replaced. There is no rollback. Retrying --update is safe for user-owned files.'
+        'Automatic rollback or recovery failed. Do not use the migrated workflow. Restore from recoveryPath/backupPath in the report, then retry.'
       );
+    } else {
+      console.error('The migration did not activate. The previous configuration was preserved or restored; follow manualActions and retry.');
     }
     process.exit(4);
   }
@@ -401,13 +687,8 @@ function main() {
     console.error(
       'Bootstrap left conflicting files unchanged (exit 3): ' +
         report.conflicts.join(', ') +
-        '. Merge them manually. Bootstrap never overwrites or auto-merges user-owned files.'
+        '. No planned upgrade files were applied. Merge or restore them manually, then retry. Bootstrap never overwrites or auto-merges user modifications.'
     );
-    if (report.updated.length > 0) {
-      console.error(
-        'Kit-owned files in updated were already replaced. There is no rollback. Retrying --update is safe for user-owned files.'
-      );
-    }
     if (report.conflicts.includes('AGENTS.md')) {
       console.error(
         'AGENTS.md conflict: merge the existing file so it still points at `ai/README.md`, `ai/core/lifecycle.md`, and Single-agent fallback. `node ai/validate.mjs` cannot pass until that merge is done.'

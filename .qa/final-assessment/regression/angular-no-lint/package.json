@@ -1,0 +1,1 @@
+{"name":"qa-angular-no-lint","scripts":{"test":"node --check sample.mjs"},"dependencies":{"@angular/core":"0.0.0-fixture"}}

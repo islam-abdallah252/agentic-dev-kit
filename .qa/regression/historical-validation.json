@@ -1,0 +1,42 @@
+[
+  {
+    "commit": "aee9b2b",
+    "installExit": 0,
+    "validationExit": 0,
+    "validationOutput": "PATH EXCEPTIONS (placeholders, not files):\n  ai\\install\\README.md: ai/**\n  ai\\install\\README.md: ai/profiles/<id>.md\n  ai\\install\\README.md: ai/adapters/<tool>.md\nVALIDATION OK\n",
+    "unchangedByValidation": true,
+    "capabilities": null
+  },
+  {
+    "commit": "ce57ec1",
+    "installExit": 0,
+    "validationExit": 0,
+    "validationOutput": "PATH EXCEPTIONS (placeholders, not files):\n  ai\\install\\README.md: ai/**\n  ai\\install\\README.md: ai/profiles/<id>.md\n  ai\\install\\README.md: ai/adapters/<tool>.md\nVALIDATION OK\n",
+    "unchangedByValidation": true,
+    "capabilities": null
+  },
+  {
+    "commit": "22f8769",
+    "installExit": 0,
+    "validationExit": 0,
+    "validationOutput": "PATH EXCEPTIONS (placeholders, not files):\n  ai\\install\\README.md: ai/profiles/<id>.md\n  ai\\install\\README.md: ai/adapters/<tool>.md\nVALIDATION OK\n",
+    "unchangedByValidation": true,
+    "capabilities": null
+  },
+  {
+    "commit": "581a5af",
+    "installExit": 0,
+    "validationExit": 0,
+    "validationOutput": "PATH EXCEPTIONS (placeholders, not files):\n  ai\\install\\README.md: ai/profiles/<id>.md\n  ai\\install\\README.md: ai/adapters/<tool>.md\nVALIDATION OK\n",
+    "unchangedByValidation": true,
+    "capabilities": null
+  },
+  {
+    "commit": "7692467",
+    "installExit": 0,
+    "validationExit": 0,
+    "validationOutput": "PATH EXCEPTIONS (placeholders, not files):\n  ai\\install\\README.md: ai/profiles/<id>.md\n  ai\\install\\README.md: ai/adapters/<tool>.md\nVALIDATION OK\n",
+    "unchangedByValidation": true,
+    "capabilities": null
+  }
+]

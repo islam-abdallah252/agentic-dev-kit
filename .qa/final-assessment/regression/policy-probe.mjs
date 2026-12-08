@@ -1,0 +1,12 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import {spawnSync} from 'node:child_process';
+import {discover} from '../../../..//ai/discovery/discover.mjs';
+const root=path.resolve('.qa/final-assessment/regression/angular-no-lint');
+const report=discover(root);
+const commands=report.verified.filter(x=>x.key.startsWith('commands.'));
+const angular=JSON.parse(fs.readFileSync(path.join(root,'angular.json')));
+const baseline=spawnSync(process.execPath,['--check','sample.mjs'],{cwd:root,encoding:'utf8'});
+const current=spawnSync(process.execPath,['--check','sample.mjs'],{cwd:root,encoding:'utf8'});
+const result={fixtureOnly:true,commands,angularLintTarget:angular.projects.sample.architect.lint??null,lint:'NOT APPLICABLE: no package lint script or workspace lint target',supportedAlternative:'node --check sample.mjs',baseline:{exit:baseline.status,output:baseline.stdout+baseline.stderr},current:{exit:current.status,output:current.stdout+current.stderr},actualAngularCompile:'NOT TESTED: no Angular toolchain installed in fixture'};
+fs.writeFileSync('.qa/final-assessment/regression/policy-results.json',JSON.stringify(result,null,2));console.log(JSON.stringify(result,null,2));

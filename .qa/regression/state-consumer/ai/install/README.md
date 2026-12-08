@@ -1,0 +1,48 @@
+# Installation and updates
+
+## Safe workflow activation
+
+Fresh installs and successful updates write `workflowCapabilities: ["handoff-v1", "verification-gates-v1"]`. A project without that field is legacy and continues using its installed lifecycle; new agents, files, and gates are not assumed.
+
+Updates are preflighted before managed files change. `ai/install/managed-state.json` records hashes from a successful install, while `ai/install/legacy-baselines.json` recognizes official supported 1.2.0 and 1.3.0 files. These hashes are ownership evidence, not a second version authority; `profile.coreVersion` remains authoritative. A differing file that does not match ownership evidence is preserved and reported as a conflict.
+
+The apply phase writes a recovery journal and backups. A caught failure rolls back, and the next update recovers an interrupted transaction before planning another migration. Version and capability activation occur last. `ai/install/conflict-report.json` is the migration report and includes previous/new versions, files added/updated/preserved, conflicts, status, rollback information, and required manual actions.
+
+The portable unit is this `ai/` tree plus the thin platform adapters. There is no runtime dependency beyond Node.js, which is already required to run `ai/validate.mjs`.
+
+`ai/install/bootstrap.mjs` copies the portable paths and writes `ai/project/profile.json` only when that file is absent. The kit release version is `package.json` `version`. That value is written to `ai/CORE_VERSION` in the consumer (copied with the kit) and to a new profile's `coreVersion`. The new profile is otherwise `unknown` values, except `branch.base`: that field is the target of `refs/remotes/origin/HEAD` when that symbolic ref exists and is a valid branch name. If the ref is missing or unusable, `branch.base` stays `unknown`. The installer does not use the current checkout, does not fall back to `main`, and does not copy `ai/project/profile.json` or `ai/project/profile.md` from the source repository. Re-running install without `--update` leaves an existing profile unchanged, except when `branch.base` is exactly `unknown` and the target now has a valid `origin/HEAD`; only that field is then updated.
+
+`--update` replaces a managed file only when its bytes match the successful-install receipt or a supported official legacy baseline. It preserves modified canonical instructions, `AGENTS.md`, Cursor adapters, Codex adapters, project profiles, application source, and the consumer `package.json`. It never deletes extra target files. `profile.coreVersion` and workflow capabilities change only after a conflict-free atomic apply. Retrying a successful update is idempotent.
+
+See `ai/install/QUICKSTART.md` for the command sequence.
+
+## What is copied
+
+- Canonical core, agents, adapters, technology profiles, templates, discovery, install, validator, and schema
+- `AGENTS.md`, `rules/ticket-branch.md`, and `.codex/` when those files differ from the destination
+- Cursor rules and agents are written from `ai/templates/cursor/` into the target `.cursor/` directory. The installer does not read or copy a source `.cursor/` directory or `.cursorrules`.
+- Angular Cursor rules are written only when the matching target profile is active: `angular-typescript` → `.cursor/rules/angular-typescript.mdc`, `angular-html` → `ui-html.mdc`, `angular-scss` → `ui-scss.mdc`
+- Not copied: the source project profile, its base branch, its project name, the discovery report, and any machine-local Cursor files
+
+## What a human still does
+
+- Run discovery, then `node ai/discovery/generate-profile.mjs --root .` to fill verified fields
+- Review and edit the generated `ai/project/profile.json` and `ai/project/profile.md`
+- Choose `activeProfiles` only when evidence confirms a technology profile
+- Approve commits and pushes
+- Resolve conflicts listed in the install conflict report
+
+## Adding a profile or adapter
+
+- Add `ai/profiles/<id>.md` and one row in `ai/profiles/README.md`. Activate it only in the project profile.
+- Add `ai/adapters/<tool>.md` that points at `ai/core/lifecycle.md` and `ai/rules/git-and-delivery.md`, states that the tool cannot hard-lock commit approval, and does not define a second final-status gate.
+
+A fresh target has no profile, so Angular Cursor rules are not written. `branch.base` is set from the target `origin/HEAD` when that ref exists; otherwise it stays `unknown`. A TypeScript file in the target does not activate those rules. Set the exact Angular ids in `activeProfiles` and run the installer again to write only the matching rules from `ai/templates/cursor/`. Cursor applies a written rule by its glob. This installer does not claim a lock beyond which files it writes. Writing the Angular rules by hand still activates them.
+
+If preflight finds an error, no planned file is applied. If apply throws, the installer restores backups and records rollback evidence. On the next run, an interruption journal is recovered before a new plan is built. Exit code 4 means preflight, apply, rollback, or recovery failed. Exit code 3 means at least one modified file was preserved as a conflict. An `AGENTS.md` conflict must be merged by hand so the file still points at `ai/README.md`, `ai/core/lifecycle.md`, and Single-agent fallback.
+
+## Validation
+
+`node ai/validate.mjs` checks this repository's policy text, profile, and adapters. It validates the repository that contains the script, not the current working directory. Pass `--root /path/to/repo` to select a different tree.
+
+`node ai/validate.mjs --self-test` also runs policy regressions and isolated fixtures for other repository shapes. Those fixtures live in a temporary directory and are deleted at the end.

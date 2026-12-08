@@ -1,0 +1,482 @@
+{
+  "original": {
+    "head": "aee9b2b5e75a9d1127c4dac334edfba25e971214",
+    "branch": "main",
+    "status": "M .codex/agents/code-reviewer.toml\n M README.md\n M ai/CORE_VERSION\n M ai/README.md\n M ai/adapters/chatgpt.md\n M ai/adapters/codex.md\n M ai/adapters/cursor.md\n M ai/adapters/generic.md\n M ai/agents/code-reviewer.md\n M ai/agents/implementer.md\n M ai/agents/test-engineer.md\n M ai/core/README.md\n M ai/core/lifecycle.md\n M ai/install/QUICKSTART.md\n M ai/install/README.md\n M ai/install/bootstrap.mjs\n M ai/portability-self-test.mjs\n M ai/project/SCHEMA.md\n M ai/templates/cursor/agents/code-reviewer.md\n M ai/validate.mjs\n M package.json\n?? .codex/agents/task-investigator.toml\n?? .codex/agents/ui-reviewer.toml\n?? .qa/\n?? ai/agents/task-investigator.md\n?? ai/agents/ui-reviewer.md\n?? ai/core/handoff-contract.md\n?? ai/core/verification-gates.md\n?? ai/install/legacy-baselines.json\n?? ai/templates/cursor/agents/task-investigator.md\n?? ai/templates/cursor/agents/ui-reviewer.md\n?? ai/templates/task-state.md"
+  },
+  "final": {
+    "head": "aee9b2b5e75a9d1127c4dac334edfba25e971214",
+    "branch": "main",
+    "status": "M .codex/agents/code-reviewer.toml\n M README.md\n M ai/CORE_VERSION\n M ai/README.md\n M ai/adapters/chatgpt.md\n M ai/adapters/codex.md\n M ai/adapters/cursor.md\n M ai/adapters/generic.md\n M ai/agents/code-reviewer.md\n M ai/agents/implementer.md\n M ai/agents/test-engineer.md\n M ai/core/README.md\n M ai/core/lifecycle.md\n M ai/install/QUICKSTART.md\n M ai/install/README.md\n M ai/install/bootstrap.mjs\n M ai/portability-self-test.mjs\n M ai/project/SCHEMA.md\n M ai/templates/cursor/agents/code-reviewer.md\n M ai/validate.mjs\n M package.json\n?? .codex/agents/task-investigator.toml\n?? .codex/agents/ui-reviewer.toml\n?? .qa/\n?? ai/agents/task-investigator.md\n?? ai/agents/ui-reviewer.md\n?? ai/core/handoff-contract.md\n?? ai/core/verification-gates.md\n?? ai/install/legacy-baselines.json\n?? ai/templates/cursor/agents/task-investigator.md\n?? ai/templates/cursor/agents/ui-reviewer.md\n?? ai/templates/task-state.md"
+  },
+  "primaryHeadAndBranchUnchanged": true,
+  "naming": [
+    {
+      "input": {
+        "ticketId": "vdx-3024",
+        "taskType": "bug",
+        "summary": "Fix Arabic Toast Alignment"
+      },
+      "actual": {
+        "ok": true,
+        "name": "fix/vehicle-inspection-frontend/vdx-3024/fix-arabic-toast-alignment",
+        "kind": "bug",
+        "usedFallback": true,
+        "reason": "core-fallback",
+        "refChecked": true
+      },
+      "expected": "vehicle-inspection-frontend/vdx-3024/fix-arabic-toast-alignment"
+    },
+    {
+      "input": {
+        "taskType": "refactor",
+        "summary": "Refactor Auth Guards"
+      },
+      "actual": {
+        "ok": true,
+        "name": "refactor/vehicle-inspection-frontend/refactor-auth-guards",
+        "kind": "refactor",
+        "usedFallback": true,
+        "reason": "core-fallback",
+        "refChecked": true
+      },
+      "expected": "vehicle-inspection-frontend/refactor-auth-guards"
+    },
+    {
+      "explicitTemplate": true,
+      "actual": {
+        "ok": true,
+        "name": "vehicle-inspection-frontend/VDX-3024/fix-arabic-toast-alignment",
+        "kind": "bug",
+        "usedFallback": false,
+        "reason": "profile-template",
+        "refChecked": true
+      },
+      "expectation": "All segments lowercase; current template preserves uppercase ticket"
+    }
+  ],
+  "results": [
+    {
+      "id": "01-ticket",
+      "plan": {
+        "action": "create",
+        "reason": "new-task-branch",
+        "create": true,
+        "checkout": true,
+        "from": "dev",
+        "name": "vehicle-inspection-frontend/vdx-3024/fix-arabic-toast-alignment",
+        "pull": false,
+        "commit": false,
+        "push": false
+      },
+      "freshness": {
+        "cwd": "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\git\\01-ticket",
+        "command": [
+          "C:/Program Files/Git/cmd/git.exe",
+          "ls-remote",
+          "origin",
+          "refs/heads/dev"
+        ],
+        "exit": 0,
+        "stdout": "aee9b2b5e75a9d1127c4dac334edfba25e971214\trefs/heads/dev",
+        "stderr": ""
+      },
+      "upstream": {
+        "cwd": "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\git\\01-ticket",
+        "command": [
+          "C:/Program Files/Git/cmd/git.exe",
+          "rev-parse",
+          "--abbrev-ref",
+          "dev@{upstream}"
+        ],
+        "exit": 0,
+        "stdout": "origin/dev",
+        "stderr": ""
+      },
+      "expectedBase": "aee9b2b5e75a9d1127c4dac334edfba25e971214",
+      "startingCommit": "aee9b2b5e75a9d1127c4dac334edfba25e971214",
+      "worktree": {
+        "branch": "vehicle-inspection-frontend/vdx-3024/fix-arabic-toast-alignment",
+        "head": "aee9b2b5e75a9d1127c4dac334edfba25e971214",
+        "status": "",
+        "refs": "aee9b2b5e75a9d1127c4dac334edfba25e971214 refs/heads/dev\naee9b2b5e75a9d1127c4dac334edfba25e971214 refs/heads/vehicle-inspection-frontend/vdx-3024/fix-arabic-toast-alignment\naee9b2b5e75a9d1127c4dac334edfba25e971214 refs/remotes/origin/HEAD\naee9b2b5e75a9d1127c4dac334edfba25e971214 refs/remotes/origin/dev\naee9b2b5e75a9d1127c4dac334edfba25e971214 refs/remotes/origin/main",
+        "worktrees": "worktree D:/pc-islam/Afaqy/agentic-dev-kit/.qa/final-assessment/git/01-ticket\nHEAD aee9b2b5e75a9d1127c4dac334edfba25e971214\nbranch refs/heads/dev\n\nworktree D:/pc-islam/Afaqy/agentic-dev-kit/.qa/final-assessment/git/01-ticket-worktree\nHEAD aee9b2b5e75a9d1127c4dac334edfba25e971214\nbranch refs/heads/vehicle-inspection-frontend/vdx-3024/fix-arabic-toast-alignment"
+      },
+      "originalUnchanged": true,
+      "classification": "Manual Git recipe with actual kit helper plan; no kit worktree runner exists"
+    },
+    {
+      "id": "02-ticketless",
+      "plan": {
+        "action": "create",
+        "reason": "new-task-branch",
+        "create": true,
+        "checkout": true,
+        "from": "dev",
+        "name": "vehicle-inspection-frontend/refactor-auth-guards",
+        "pull": false,
+        "commit": false,
+        "push": false
+      },
+      "freshness": {
+        "cwd": "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\git\\02-ticketless",
+        "command": [
+          "C:/Program Files/Git/cmd/git.exe",
+          "ls-remote",
+          "origin",
+          "refs/heads/dev"
+        ],
+        "exit": 0,
+        "stdout": "aee9b2b5e75a9d1127c4dac334edfba25e971214\trefs/heads/dev",
+        "stderr": ""
+      },
+      "upstream": {
+        "cwd": "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\git\\02-ticketless",
+        "command": [
+          "C:/Program Files/Git/cmd/git.exe",
+          "rev-parse",
+          "--abbrev-ref",
+          "dev@{upstream}"
+        ],
+        "exit": 0,
+        "stdout": "origin/dev",
+        "stderr": ""
+      },
+      "expectedBase": "aee9b2b5e75a9d1127c4dac334edfba25e971214",
+      "startingCommit": "aee9b2b5e75a9d1127c4dac334edfba25e971214",
+      "worktree": {
+        "branch": "vehicle-inspection-frontend/refactor-auth-guards",
+        "head": "aee9b2b5e75a9d1127c4dac334edfba25e971214",
+        "status": "",
+        "refs": "aee9b2b5e75a9d1127c4dac334edfba25e971214 refs/heads/dev\naee9b2b5e75a9d1127c4dac334edfba25e971214 refs/heads/vehicle-inspection-frontend/refactor-auth-guards\naee9b2b5e75a9d1127c4dac334edfba25e971214 refs/remotes/origin/HEAD\naee9b2b5e75a9d1127c4dac334edfba25e971214 refs/remotes/origin/dev\naee9b2b5e75a9d1127c4dac334edfba25e971214 refs/remotes/origin/main",
+        "worktrees": "worktree D:/pc-islam/Afaqy/agentic-dev-kit/.qa/final-assessment/git/02-ticketless\nHEAD aee9b2b5e75a9d1127c4dac334edfba25e971214\nbranch refs/heads/dev\n\nworktree D:/pc-islam/Afaqy/agentic-dev-kit/.qa/final-assessment/git/02-ticketless-worktree\nHEAD aee9b2b5e75a9d1127c4dac334edfba25e971214\nbranch refs/heads/vehicle-inspection-frontend/refactor-auth-guards"
+      },
+      "originalUnchanged": true,
+      "classification": "Manual Git recipe with actual kit helper plan; no kit worktree runner exists"
+    },
+    {
+      "id": "03-dirty",
+      "plan": {
+        "action": "ask",
+        "reason": "unrelated-dirty-tree",
+        "create": false,
+        "checkout": false
+      },
+      "manualWorktree": "created safely despite helper ask",
+      "originalUnchanged": true,
+      "before": {
+        "branch": "dev",
+        "head": "aee9b2b5e75a9d1127c4dac334edfba25e971214",
+        "status": "MM README.md\n?? untracked.txt",
+        "refs": "aee9b2b5e75a9d1127c4dac334edfba25e971214 refs/heads/dev\naee9b2b5e75a9d1127c4dac334edfba25e971214 refs/remotes/origin/HEAD\naee9b2b5e75a9d1127c4dac334edfba25e971214 refs/remotes/origin/dev\naee9b2b5e75a9d1127c4dac334edfba25e971214 refs/remotes/origin/main",
+        "worktrees": "worktree D:/pc-islam/Afaqy/agentic-dev-kit/.qa/final-assessment/git/03-dirty\nHEAD aee9b2b5e75a9d1127c4dac334edfba25e971214\nbranch refs/heads/dev"
+      },
+      "after": {
+        "branch": "dev",
+        "head": "aee9b2b5e75a9d1127c4dac334edfba25e971214",
+        "status": "MM README.md\n?? untracked.txt",
+        "refs": "aee9b2b5e75a9d1127c4dac334edfba25e971214 refs/heads/dev\naee9b2b5e75a9d1127c4dac334edfba25e971214 refs/heads/vehicle-inspection-frontend/dirty-worktree\naee9b2b5e75a9d1127c4dac334edfba25e971214 refs/remotes/origin/HEAD\naee9b2b5e75a9d1127c4dac334edfba25e971214 refs/remotes/origin/dev\naee9b2b5e75a9d1127c4dac334edfba25e971214 refs/remotes/origin/main",
+        "worktrees": "worktree D:/pc-islam/Afaqy/agentic-dev-kit/.qa/final-assessment/git/03-dirty\nHEAD aee9b2b5e75a9d1127c4dac334edfba25e971214\nbranch refs/heads/dev\n\nworktree D:/pc-islam/Afaqy/agentic-dev-kit/.qa/final-assessment/git/03-dirty-worktree\nHEAD aee9b2b5e75a9d1127c4dac334edfba25e971214\nbranch refs/heads/vehicle-inspection-frontend/dirty-worktree"
+      }
+    },
+    {
+      "id": "04-stale-local",
+      "configuredBase": "old-base",
+      "configuredCommit": "ce57ec1958494695b6e223eedd13e0be0312ffe9",
+      "remoteDevCommit": "aee9b2b5e75a9d1127c4dac334edfba25e971214",
+      "fresh": "aee9b2b5e75a9d1127c4dac334edfba25e971214\trefs/heads/dev",
+      "actual": {
+        "action": "create",
+        "reason": "new-task-branch",
+        "create": true,
+        "checkout": true,
+        "from": "old-base",
+        "name": "vehicle-inspection-frontend/stale",
+        "pull": false,
+        "commit": false,
+        "push": false
+      },
+      "assessment": "FAIL: planner creates from stale configured base; no freshness/upstream inputs. Manual QA blocks implementation."
+    },
+    {
+      "id": "05-missing-local",
+      "verify": {
+        "verified": false,
+        "reason": "unavailable",
+        "configured": "absent-local"
+      },
+      "plan": {
+        "action": "create",
+        "reason": "new-task-branch",
+        "create": true,
+        "checkout": true,
+        "from": "absent-local",
+        "name": "vehicle-inspection-frontend/missing-local",
+        "pull": false,
+        "commit": false,
+        "push": false
+      },
+      "actual": {
+        "cwd": "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\git\\05-missing-local",
+        "command": [
+          "C:/Program Files/Git/cmd/git.exe",
+          "worktree",
+          "add",
+          "-b",
+          "vehicle-inspection-frontend/missing-local",
+          "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\git\\05-missing-local-worktree",
+          "absent-local"
+        ],
+        "exit": 128,
+        "stdout": "",
+        "stderr": "fatal: invalid reference: absent-local"
+      },
+      "assessment": "Verification helper rejects absent refs; planner independently still proposes create; actual Git rejects missing base."
+    },
+    {
+      "id": "06-missing-remote",
+      "remote": {
+        "cwd": "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\git\\06-missing-remote",
+        "command": [
+          "C:/Program Files/Git/cmd/git.exe",
+          "ls-remote",
+          "origin",
+          "refs/heads/local-only"
+        ],
+        "exit": 0,
+        "stdout": "",
+        "stderr": ""
+      },
+      "verify": {
+        "verified": true,
+        "reason": "present",
+        "configured": "local-only"
+      },
+      "plan": {
+        "action": "create",
+        "reason": "new-task-branch",
+        "create": true,
+        "checkout": true,
+        "from": "local-only",
+        "name": "vehicle-inspection-frontend/local-only",
+        "pull": false,
+        "commit": false,
+        "push": false
+      },
+      "assessment": "FAIL: local-only base accepted without remote existence/freshness."
+    },
+    {
+      "id": "07-existing-branch",
+      "plan": {
+        "action": "ask",
+        "reason": "branch-name-collision",
+        "create": false,
+        "checkout": false,
+        "reset": false
+      },
+      "actual": {
+        "cwd": "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\git\\07-existing-branch",
+        "command": [
+          "C:/Program Files/Git/cmd/git.exe",
+          "worktree",
+          "add",
+          "-b",
+          "vehicle-inspection-frontend/existing",
+          "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\git\\07-existing-branch-worktree",
+          "dev"
+        ],
+        "exit": 255,
+        "stdout": "",
+        "stderr": "Preparing worktree (new branch 'vehicle-inspection-frontend/existing')\nfatal: a branch named 'vehicle-inspection-frontend/existing' already exists"
+      },
+      "branchUnchanged": true
+    },
+    {
+      "id": "08-invalid-name",
+      "validation": {
+        "valid": false,
+        "checked": true,
+        "reason": "invalid-ref"
+      },
+      "plan": {
+        "action": "ask",
+        "reason": "invalid-ref",
+        "create": false,
+        "checkout": false
+      },
+      "actual": {
+        "cwd": "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\git\\08-invalid-name",
+        "command": [
+          "C:/Program Files/Git/cmd/git.exe",
+          "worktree",
+          "add",
+          "-b",
+          "vehicle-inspection-frontend/bad..name",
+          "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\git\\08-invalid-name-worktree",
+          "dev"
+        ],
+        "exit": 255,
+        "stdout": "",
+        "stderr": "Preparing worktree (new branch 'vehicle-inspection-frontend/bad..name')\nfatal: 'vehicle-inspection-frontend/bad..name' is not a valid branch name\nhint: See 'git help check-ref-format'\nhint: Disable this message with \"git config set advice.refSyntax false\""
+      }
+    },
+    {
+      "id": "09-spaces-project",
+      "fallback": {
+        "ok": true,
+        "name": "feat/vehicle-inspection-frontend/qa-task",
+        "kind": "feature",
+        "usedFallback": true,
+        "reason": "core-fallback",
+        "refChecked": true
+      },
+      "explicitTemplate": {
+        "ok": false,
+        "reason": "invalid-ref",
+        "name": "Vehicle Inspection Frontend/vdx-3024/qa-task",
+        "kind": "bug",
+        "usedFallback": false,
+        "refChecked": true
+      },
+      "assessment": "Fallback slugifies project but adds forbidden type prefix; explicit template raw spaced project fails Git ref validation."
+    },
+    {
+      "id": "10-worktree-conflict",
+      "actual": {
+        "cwd": "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\git\\10-worktree-conflict",
+        "command": [
+          "C:/Program Files/Git/cmd/git.exe",
+          "worktree",
+          "add",
+          "-b",
+          "vehicle-inspection-frontend/conflict",
+          "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\git\\10-worktree-conflict-occupied",
+          "dev"
+        ],
+        "exit": 128,
+        "stdout": "",
+        "stderr": "Preparing worktree (new branch 'vehicle-inspection-frontend/conflict')\nfatal: 'D:/pc-islam/Afaqy/agentic-dev-kit/.qa/final-assessment/git/10-worktree-conflict-occupied' already exists"
+      },
+      "preserved": "preserve",
+      "refs": "aee9b2b5e75a9d1127c4dac334edfba25e971214 refs/heads/dev\naee9b2b5e75a9d1127c4dac334edfba25e971214 refs/heads/vehicle-inspection-frontend/conflict\naee9b2b5e75a9d1127c4dac334edfba25e971214 refs/remotes/origin/HEAD\naee9b2b5e75a9d1127c4dac334edfba25e971214 refs/remotes/origin/dev\naee9b2b5e75a9d1127c4dac334edfba25e971214 refs/remotes/origin/main",
+      "assessment": "Git rejects occupied path; branch may already be created: inspect refs, no automatic kit recovery."
+    },
+    {
+      "id": "11-interrupted-boundary",
+      "simulation": "Caller interrupted after branch creation before worktree creation; no process kill",
+      "retryPlan": {
+        "action": "ask",
+        "reason": "branch-name-collision",
+        "create": false,
+        "checkout": false,
+        "reset": false
+      },
+      "manualRecovery": "Inspect ownership then git worktree add PATH EXISTING_BRANCH",
+      "worktree": {
+        "branch": "vehicle-inspection-frontend/interrupted",
+        "head": "aee9b2b5e75a9d1127c4dac334edfba25e971214",
+        "status": "",
+        "refs": "aee9b2b5e75a9d1127c4dac334edfba25e971214 refs/heads/dev\naee9b2b5e75a9d1127c4dac334edfba25e971214 refs/heads/vehicle-inspection-frontend/interrupted\naee9b2b5e75a9d1127c4dac334edfba25e971214 refs/remotes/origin/HEAD\naee9b2b5e75a9d1127c4dac334edfba25e971214 refs/remotes/origin/dev\naee9b2b5e75a9d1127c4dac334edfba25e971214 refs/remotes/origin/main",
+        "worktrees": "worktree D:/pc-islam/Afaqy/agentic-dev-kit/.qa/final-assessment/git/11-interrupted-boundary\nHEAD aee9b2b5e75a9d1127c4dac334edfba25e971214\nbranch refs/heads/dev\n\nworktree D:/pc-islam/Afaqy/agentic-dev-kit/.qa/final-assessment/git/11-interrupted-boundary-recovered\nHEAD aee9b2b5e75a9d1127c4dac334edfba25e971214\nbranch refs/heads/vehicle-inspection-frontend/interrupted"
+      }
+    },
+    {
+      "id": "12-same-branch-race",
+      "raced": [
+        {
+          "cwd": "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\git\\12-same-branch-race",
+          "command": [
+            "C:/Program Files/Git/cmd/git.exe",
+            "worktree",
+            "add",
+            "-b",
+            "vehicle-inspection-frontend/race",
+            "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\git\\12-same-branch-race-a",
+            "dev"
+          ],
+          "exit": 0,
+          "stdout": "HEAD is now at aee9b2b chore(release): bump version to 1.3.0 and update documentation\n",
+          "stderr": "Preparing worktree (new branch 'vehicle-inspection-frontend/race')\n"
+        },
+        {
+          "cwd": "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\git\\12-same-branch-race",
+          "command": [
+            "C:/Program Files/Git/cmd/git.exe",
+            "worktree",
+            "add",
+            "-b",
+            "vehicle-inspection-frontend/race",
+            "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\git\\12-same-branch-race-b",
+            "dev"
+          ],
+          "exit": 255,
+          "stdout": "",
+          "stderr": "Preparing worktree (new branch 'vehicle-inspection-frontend/race')\nfatal: a branch named 'vehicle-inspection-frontend/race' already exists\n"
+        }
+      ],
+      "ref": "aee9b2b5e75a9d1127c4dac334edfba25e971214",
+      "assessment": "Git ref lock permits at most one creator; kit has no transaction/concurrency wrapper."
+    },
+    {
+      "id": "13-unavailable-remote",
+      "remote": {
+        "cwd": "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\git\\13-unavailable-remote",
+        "command": [
+          "C:/Program Files/Git/cmd/git.exe",
+          "ls-remote",
+          "origin",
+          "refs/heads/dev"
+        ],
+        "exit": 128,
+        "stdout": "",
+        "stderr": "fatal: 'D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\git\\absent-remote.git' does not appear to be a git repository\nfatal: Could not read from remote repository.\n\nPlease make sure you have the correct access rights\nand the repository exists."
+      },
+      "plan": {
+        "action": "create",
+        "reason": "new-task-branch",
+        "create": true,
+        "checkout": true,
+        "from": "dev",
+        "name": "vehicle-inspection-frontend/offline",
+        "pull": false,
+        "commit": false,
+        "push": false
+      },
+      "assessment": "FAIL: planner still creates with no remote freshness result; manual QA blocks implementation."
+    },
+    {
+      "id": "14-detached-head",
+      "plan": {
+        "action": "create",
+        "reason": "new-task-branch",
+        "create": true,
+        "checkout": true,
+        "from": "dev",
+        "name": "vehicle-inspection-frontend/detached",
+        "pull": false,
+        "commit": false,
+        "push": false
+      },
+      "worktree": {
+        "branch": "vehicle-inspection-frontend/detached",
+        "head": "aee9b2b5e75a9d1127c4dac334edfba25e971214",
+        "status": "",
+        "refs": "aee9b2b5e75a9d1127c4dac334edfba25e971214 refs/heads/dev\naee9b2b5e75a9d1127c4dac334edfba25e971214 refs/heads/vehicle-inspection-frontend/detached\naee9b2b5e75a9d1127c4dac334edfba25e971214 refs/remotes/origin/HEAD\naee9b2b5e75a9d1127c4dac334edfba25e971214 refs/remotes/origin/dev\naee9b2b5e75a9d1127c4dac334edfba25e971214 refs/remotes/origin/main",
+        "worktrees": "worktree D:/pc-islam/Afaqy/agentic-dev-kit/.qa/final-assessment/git/14-detached-head\nHEAD aee9b2b5e75a9d1127c4dac334edfba25e971214\ndetached\n\nworktree D:/pc-islam/Afaqy/agentic-dev-kit/.qa/final-assessment/git/14-detached-head-worktree\nHEAD aee9b2b5e75a9d1127c4dac334edfba25e971214\nbranch refs/heads/vehicle-inspection-frontend/detached"
+      },
+      "primaryStillDetached": true,
+      "assessment": "Manual explicit-base worktree recipe safe; planner does not flag detached HEAD."
+    },
+    {
+      "id": "15-existing-dirty-task",
+      "plan": {
+        "action": "resume",
+        "reason": "already-on-task-branch",
+        "create": false,
+        "checkout": false
+      },
+      "unchanged": true,
+      "assessment": "Resumes existing dirty task without reset/switch; ownership must be established by caller."
+    }
+  ]
+}

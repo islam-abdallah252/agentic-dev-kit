@@ -48,6 +48,19 @@ function git(cwd, args) {
   });
 }
 
+function gitBytes(cwd, args) {
+  return spawnSync('git', args, {
+    cwd,
+    env: {
+      ...process.env,
+      GIT_AUTHOR_NAME: 'kit-test',
+      GIT_AUTHOR_EMAIL: 'kit-test@example.test',
+      GIT_COMMITTER_NAME: 'kit-test',
+      GIT_COMMITTER_EMAIL: 'kit-test@example.test',
+    },
+  });
+}
+
 function initOriginHead(root, defaultBranch, checkoutBranch = 'feature') {
   fs.mkdirSync(root, { recursive: true });
   git(root, ['init', '-q']);
@@ -93,6 +106,34 @@ export function runPortabilitySelfTest(sourceRoot) {
     const passed = actual === expected;
     console.log('PORTABILITY', name, 'EXPECTED=' + expected, 'ACTUAL=' + actual, passed ? 'PASS' : 'FAIL');
     if (!passed) failed = true;
+  }
+
+  function materializeLegacy(targetRoot, version, commit) {
+    const legacySource = targetRoot + '-kit-source';
+    fs.mkdirSync(legacySource, { recursive: true });
+    const names = git(sourceRoot, ['ls-tree', '-r', '--name-only', commit]);
+    if (names.status !== 0) throw new Error('unable to list historical snapshot ' + commit);
+    for (const relative of names.stdout.trim().split(/\r?\n/).filter(Boolean)) {
+      const shown = gitBytes(sourceRoot, ['show', commit + ':' + relative]);
+      if (shown.status !== 0) throw new Error('unable to read historical snapshot file ' + commit + ':' + relative);
+      write(legacySource, relative, shown.stdout);
+    }
+    write(targetRoot, 'package.json', JSON.stringify({ name: 'legacy-consumer-' + commit }) + '\n');
+    const historicalInstaller = spawnSync(
+      process.execPath,
+      [path.join(legacySource, 'ai', 'install', 'bootstrap.mjs'), '--source', legacySource, '--target', targetRoot],
+      { encoding: 'utf8' }
+    );
+    if (historicalInstaller.status !== 0) {
+      throw new Error('historical installer failed for ' + commit + ': ' + historicalInstaller.stderr);
+    }
+    const profilePath = path.join(targetRoot, 'ai', 'project', 'profile.json');
+    if (fs.existsSync(profilePath)) {
+      const profile = JSON.parse(fs.readFileSync(profilePath, 'utf8'));
+      profile.coreVersion = version;
+      delete profile.workflowCapabilities;
+      write(targetRoot, 'ai/project/profile.json', JSON.stringify(profile, null, 2) + '\n');
+    }
   }
 
   try {
@@ -544,6 +585,19 @@ export function runPortabilitySelfTest(sourceRoot) {
     check('clean-bootstrap-has-no-conflicts', clean.conflicts.length, 0);
     const installedProfile = JSON.parse(fs.readFileSync(path.join(installed, 'ai', 'project', 'profile.json'), 'utf8'));
     check('bootstrap-writes-unknown-profile', installedProfile.tickets.provider, 'unknown');
+    check('fresh-install-enables-handoff', installedProfile.workflowCapabilities.includes('handoff-v1'), true);
+    check('fresh-install-enables-verification-gates', installedProfile.workflowCapabilities.includes('verification-gates-v1'), true);
+    check('fresh-install-writes-managed-state', fs.existsSync(path.join(installed, 'ai', 'install', 'managed-state.json')), true);
+    for (const field of [
+      'previousInstalledVersion', 'newInstalledVersion', 'filesAdded', 'filesUpdated', 'filesPreserved',
+      'conflicts', 'migrationStatus', 'manualActions',
+    ]) check('fresh-install-report-field-' + field, Object.prototype.hasOwnProperty.call(clean, field), true);
+    check('fresh-install-activates-profile-last', clean.appliedOrder.at(-1), 'ai/project/profile.json');
+    check(
+      'fresh-install-writes-receipt-before-profile',
+      clean.appliedOrder.indexOf('ai/install/managed-state.json') < clean.appliedOrder.indexOf('ai/project/profile.json'),
+      true
+    );
     check('bootstrap-does-not-copy-source-base', installedProfile.branch.base, 'unknown');
     check('bootstrap-does-not-copy-source-name', installedProfile.project.name, 'unknown');
     check('bootstrap-writes-kit-version', installedProfile.coreVersion, kitVersion);
@@ -776,6 +830,72 @@ export function runPortabilitySelfTest(sourceRoot) {
         .slice(0, 8);
       for (const line of relevant) console.log('  ' + line);
     }
+    const validHandoffReport = [
+      '# Investigation',
+      '',
+      'Task ID / Task Name: state-validation',
+      'Current Agent: Task Investigator',
+      'Previous Agent: None',
+      'Input Artifacts: Original task text',
+      'Work Completed: Inspected the requested behavior',
+      'Output Artifacts: 01-investigation.md',
+      'Verification Performed: Checked repository files',
+      'Evidence: ai/core/lifecycle.md inspected',
+      'Findings: No blocking requirement gaps',
+      'Unresolved Issues: None',
+      'Next Agent: Implementer',
+      'Status: PASS',
+      '',
+    ].join('\n');
+    write(installed, '.agentic/tasks/state-validation/01-investigation.md', validHandoffReport);
+    write(
+      installed,
+      '.agentic/tasks/state-validation/task-state.md',
+      '# Task state\n\n- Task ID / Name: state-validation\n- Previous Stage Status: PASS\n- Reports: `01-investigation.md`\n'
+    );
+    const validTaskState = spawnSync(process.execPath, [path.join('ai', 'validate.mjs')], {
+      cwd: installed,
+      encoding: 'utf8',
+    });
+    check('task-state-existing-report-validates', validTaskState.status ?? 1, 0);
+    fs.rmSync(path.join(installed, '.agentic', 'tasks', 'state-validation', '01-investigation.md'));
+    const invalidTaskState = spawnSync(process.execPath, [path.join('ai', 'validate.mjs')], {
+      cwd: installed,
+      encoding: 'utf8',
+    });
+    check('task-state-missing-report-rejected', invalidTaskState.status ?? 0, 1);
+    check(
+      'task-state-missing-report-explained',
+      (invalidTaskState.stdout + invalidTaskState.stderr).includes('task state references missing report: 01-investigation.md'),
+      true
+    );
+    write(installed, '.agentic/tasks/state-validation/01-investigation.md', '# Junk report\n\nStatus: PASS\n');
+    const junkTaskReport = spawnSync(process.execPath, [path.join('ai', 'validate.mjs')], {
+      cwd: installed,
+      encoding: 'utf8',
+    });
+    check('task-state-junk-report-rejected', junkTaskReport.status ?? 0, 1);
+    check(
+      'task-state-junk-report-explained',
+      (junkTaskReport.stdout + junkTaskReport.stderr).includes('task state references invalid handoff report: 01-investigation.md'),
+      true
+    );
+    write(
+      installed,
+      '.agentic/tasks/state-validation/01-investigation.md',
+      validHandoffReport.replace('Task ID / Task Name: state-validation', 'Task ID / Task Name: different-task')
+    );
+    const mismatchedTaskReport = spawnSync(process.execPath, [path.join('ai', 'validate.mjs')], {
+      cwd: installed,
+      encoding: 'utf8',
+    });
+    check('task-state-mismatched-report-rejected', mismatchedTaskReport.status ?? 0, 1);
+    check(
+      'task-state-mismatched-report-explained',
+      (mismatchedTaskReport.stdout + mismatchedTaskReport.stderr).includes('task state and report task identity differ'),
+      true
+    );
+    fs.rmSync(path.join(installed, '.agentic'), { recursive: true, force: true });
 
     const cliTarget = path.join(parent, 'cli-target');
     fs.mkdirSync(cliTarget);
@@ -844,13 +964,15 @@ export function runPortabilitySelfTest(sourceRoot) {
     fs.writeFileSync(path.join(updateRoot, '.cursor', 'rules', 'git-and-delivery.mdc'), 'custom cursor rule\n');
     write(updateRoot, 'AGENTS.md', '# Consumer agents\nDo not replace.\n');
     const updatedRun = install({ sourceRoot, targetRoot: updateRoot, update: true });
-    check('update-overwrites-kit-file', updatedRun.updated.includes('ai/core/lifecycle.md'), true);
+    check('update-preserves-custom-kit-file', updatedRun.updated.includes('ai/core/lifecycle.md'), false);
     check(
       'update-restores-kit-file',
       fs.readFileSync(path.join(updateRoot, 'ai', 'core', 'lifecycle.md'), 'utf8').includes('Single-agent fallback'),
-      true
+      false
     );
-    check('update-copies-missing-kit-file', fs.existsSync(path.join(updateRoot, 'ai', 'README.md')), true);
+    check('update-conflict-applies-no-missing-file', fs.existsSync(path.join(updateRoot, 'ai', 'README.md')), false);
+    check('update-conflict-status', updatedRun.migrationStatus, 'conflicts');
+    check('update-conflict-applies-no-files', updatedRun.updated.length + updatedRun.added.length, 0);
     check('update-identical-not-listed', updatedRun.updated.includes('ai/CORE_VERSION'), false);
     check('update-conflicts-agents', updatedRun.conflicts.includes('AGENTS.md'), true);
     check('update-conflicts-cursor', updatedRun.conflicts.includes('.cursor/rules/git-and-delivery.mdc'), true);
@@ -887,7 +1009,7 @@ export function runPortabilitySelfTest(sourceRoot) {
       JSON.stringify({ name: 'consumer-app', version: '9.9.9' }) + '\n'
     );
     check('update-never-deletes-extra', fs.existsSync(path.join(updateRoot, 'ai', 'rules', 'local-extra.md')), true);
-    check('update-reports-obsolete', updatedRun.obsolete.includes('ai/rules/local-extra.md'), true);
+    check('update-does-not-classify-user-extra-as-obsolete', updatedRun.obsolete.includes('ai/rules/local-extra.md'), false);
     const retryUpdate = install({ sourceRoot, targetRoot: updateRoot, update: true });
     check('update-retry-keeps-agents', fs.readFileSync(path.join(updateRoot, 'AGENTS.md'), 'utf8').includes('Do not replace.'), true);
     check(
@@ -920,8 +1042,8 @@ export function runPortabilitySelfTest(sourceRoot) {
     );
     check('update-conflict-cli-exit', updateConflictCli.status, 3);
     check(
-      'update-conflict-cli-explains-partial',
-      (updateConflictCli.stdout + updateConflictCli.stderr).includes('Kit-owned files in updated were already replaced'),
+      'update-conflict-cli-explains-atomic',
+      (updateConflictCli.stdout + updateConflictCli.stderr).includes('No planned upgrade files were applied'),
       true
     );
     check(
@@ -933,7 +1055,6 @@ export function runPortabilitySelfTest(sourceRoot) {
 
     const successUpdateRoot = path.join(parent, 'update-success');
     install({ sourceRoot, targetRoot: successUpdateRoot });
-    write(successUpdateRoot, 'ai/core/lifecycle.md', 'stale\n');
     const successProfile = JSON.parse(
       fs.readFileSync(path.join(successUpdateRoot, 'ai', 'project', 'profile.json'), 'utf8')
     );
@@ -944,10 +1065,116 @@ export function runPortabilitySelfTest(sourceRoot) {
     const successAfter = JSON.parse(
       fs.readFileSync(path.join(successUpdateRoot, 'ai', 'project', 'profile.json'), 'utf8')
     );
-    check('update-success-overwrites-kit-file', successUpdate.updated.includes('ai/core/lifecycle.md'), true);
+    check('update-success-preserves-identical-kit-file', successUpdate.updated.includes('ai/core/lifecycle.md'), false);
     check('update-success-no-conflicts', successUpdate.conflicts.length, 0);
     check('update-success-bumps-core-version', successAfter.coreVersion, kitVersion);
     check('update-success-keeps-name', successAfter.project.name, 'kept-on-success');
+    check('update-success-activates-profile-last', successUpdate.appliedOrder.at(-1), 'ai/project/profile.json');
+
+    for (const [legacyVersion, legacyCommit] of [
+      ['1.3.0', 'aee9b2b'], ['1.2.0', 'ce57ec1'], ['1.2.0', '22f8769'], ['1.2.0', '581a5af'], ['1.2.0', '7692467'],
+    ]) {
+      const legacyLabel = legacyVersion + '-' + legacyCommit;
+      const legacyRoot = path.join(parent, 'legacy-' + legacyLabel.replaceAll('.', '-'));
+      materializeLegacy(legacyRoot, legacyVersion, legacyCommit);
+      check('legacy-' + legacyLabel + '-runs-without-new-capabilities',
+        JSON.parse(fs.readFileSync(path.join(legacyRoot, 'ai', 'project', 'profile.json'), 'utf8')).workflowCapabilities,
+        undefined);
+      check('legacy-' + legacyLabel + '-has-no-new-investigator',
+        fs.existsSync(path.join(legacyRoot, 'ai', 'agents', 'task-investigator.md')), false);
+      const legacyUpdate = install({ sourceRoot, targetRoot: legacyRoot, update: true });
+      if (legacyUpdate.migrationStatus !== 'succeeded') {
+        console.log('  LEGACY UPDATE DETAILS', legacyLabel, JSON.stringify({ conflicts: legacyUpdate.conflicts, errors: legacyUpdate.errors }));
+      }
+      const legacyAfter = JSON.parse(fs.readFileSync(path.join(legacyRoot, 'ai', 'project', 'profile.json'), 'utf8'));
+      check('legacy-' + legacyLabel + '-update-status', legacyUpdate.migrationStatus, 'succeeded');
+      check('legacy-' + legacyLabel + '-previous-version', legacyUpdate.previousInstalledVersion, legacyVersion);
+      check('legacy-' + legacyLabel + '-new-version', legacyUpdate.newInstalledVersion, kitVersion);
+      check('legacy-' + legacyLabel + '-activates-handoff', legacyAfter.workflowCapabilities.includes('handoff-v1'), true);
+      check('legacy-' + legacyLabel + '-activates-gates', legacyAfter.workflowCapabilities.includes('verification-gates-v1'), true);
+      check('legacy-' + legacyLabel + '-adds-investigator',
+        fs.existsSync(path.join(legacyRoot, 'ai', 'agents', 'task-investigator.md')), true);
+      const repeatedLegacyUpdate = install({ sourceRoot, targetRoot: legacyRoot, update: true });
+      check('legacy-' + legacyLabel + '-repeat-idempotent',
+        repeatedLegacyUpdate.conflicts.length + repeatedLegacyUpdate.errors.length + repeatedLegacyUpdate.updated.length, 0);
+    }
+
+    const customizedCanonicalRoot = path.join(parent, 'customized-canonical');
+    install({ sourceRoot, targetRoot: customizedCanonicalRoot });
+    write(customizedCanonicalRoot, 'ai/agents/implementer.md', '# Consumer customized implementer\n');
+    write(customizedCanonicalRoot, '.codex/agents/implementer.toml', '# Consumer customized Codex adapter\n');
+    const customizedBefore = fs.readFileSync(path.join(customizedCanonicalRoot, 'ai', 'core', 'lifecycle.md'), 'utf8');
+    const customizedResult = install({ sourceRoot, targetRoot: customizedCanonicalRoot, update: true });
+    check('customized-canonical-conflicts', customizedResult.conflicts.includes('ai/agents/implementer.md'), true);
+    check('customized-codex-conflicts', customizedResult.conflicts.includes('.codex/agents/implementer.toml'), true);
+    check('customized-conflict-preserves-other-files',
+      fs.readFileSync(path.join(customizedCanonicalRoot, 'ai', 'core', 'lifecycle.md'), 'utf8'), customizedBefore);
+    check('customized-conflict-preserves-instruction',
+      fs.readFileSync(path.join(customizedCanonicalRoot, 'ai', 'agents', 'implementer.md'), 'utf8'),
+      '# Consumer customized implementer\n');
+
+    const rollbackRoot = path.join(parent, 'transaction-rollback');
+    install({ sourceRoot, targetRoot: rollbackRoot });
+    const rollbackProfilePath = path.join(rollbackRoot, 'ai', 'project', 'profile.json');
+    const rollbackProfile = JSON.parse(fs.readFileSync(rollbackProfilePath, 'utf8'));
+    rollbackProfile.coreVersion = '1.3.0';
+    delete rollbackProfile.workflowCapabilities;
+    write(rollbackRoot, 'ai/project/profile.json', JSON.stringify(rollbackProfile, null, 2) + '\n');
+    const rollbackResult = install({ sourceRoot, targetRoot: rollbackRoot, update: true, failAfterApply: 1 });
+    const rollbackAfter = JSON.parse(fs.readFileSync(rollbackProfilePath, 'utf8'));
+    check('transaction-failure-rolls-back', rollbackResult.rollback, true);
+    check('transaction-failure-rollback-succeeds', rollbackResult.rollbackSucceeded, true);
+    check('transaction-failure-status', rollbackResult.migrationStatus, 'rolled-back');
+    check('transaction-failure-has-no-recovery-path', rollbackResult.recoveryPath, null);
+    check('transaction-failure-keeps-version', rollbackAfter.coreVersion, '1.3.0');
+    check('transaction-failure-keeps-capabilities-disabled', rollbackAfter.workflowCapabilities, undefined);
+
+    const rollbackFailureRoot = path.join(parent, 'transaction-rollback-failure');
+    install({ sourceRoot, targetRoot: rollbackFailureRoot });
+    const rollbackFailureProfilePath = path.join(rollbackFailureRoot, 'ai', 'project', 'profile.json');
+    const rollbackFailureProfile = JSON.parse(fs.readFileSync(rollbackFailureProfilePath, 'utf8'));
+    rollbackFailureProfile.coreVersion = '1.3.0';
+    delete rollbackFailureProfile.workflowCapabilities;
+    write(rollbackFailureRoot, 'ai/project/profile.json', JSON.stringify(rollbackFailureProfile, null, 2) + '\n');
+    fs.rmSync(path.join(rollbackFailureRoot, 'ai', 'install', 'managed-state.json'));
+    const rollbackFailure = install({
+      sourceRoot,
+      targetRoot: rollbackFailureRoot,
+      update: true,
+      failAfterApply: 1,
+      failRollback: true,
+    });
+    const rollbackFailureAfter = JSON.parse(fs.readFileSync(rollbackFailureProfilePath, 'utf8'));
+    check('rollback-failure-status-truthful', rollbackFailure.migrationStatus, 'recovery-failed');
+    check('rollback-failure-not-reported-successful', rollbackFailure.rollbackSucceeded, false);
+    check('rollback-failure-recovery-path-exists', fs.existsSync(rollbackFailure.recoveryPath), true);
+    check('rollback-failure-backup-path-exists', fs.existsSync(rollbackFailure.backupPath), true);
+    check('rollback-failure-does-not-activate-profile', rollbackFailureAfter.workflowCapabilities, undefined);
+    check('rollback-failure-applied-receipt-before-profile', rollbackFailure.appliedOrder.at(-1), 'ai/install/managed-state.json');
+    check(
+      'rollback-failure-manual-action-is-truthful',
+      rollbackFailure.manualActions.some((action) => action.includes('Automatic rollback failed')), true
+    );
+    const recoveredRollbackFailure = install({ sourceRoot, targetRoot: rollbackFailureRoot, update: true });
+    check('rollback-failure-next-run-recovers', recoveredRollbackFailure.recoveredInterruptedUpdate, true);
+    check('rollback-failure-next-run-succeeds', recoveredRollbackFailure.migrationStatus, 'succeeded');
+
+    const interruptedRoot = path.join(parent, 'interrupted-update');
+    install({ sourceRoot, targetRoot: interruptedRoot });
+    const interruptedLifecycle = fs.readFileSync(path.join(interruptedRoot, 'ai', 'core', 'lifecycle.md'));
+    const interruptedBackup = fs.mkdtempSync(path.join(os.tmpdir(), 'agentic-dev-kit-backup-interrupted-test-'));
+    write(interruptedBackup, 'ai/core/lifecycle.md', interruptedLifecycle);
+    write(interruptedRoot, 'ai/core/lifecycle.md', 'partially applied bytes\n');
+    write(interruptedRoot, 'ai/install/update-journal.json', JSON.stringify({
+      version: 1,
+      backupRoot: interruptedBackup,
+      entries: [{ path: 'ai/core/lifecycle.md', existed: true }],
+    }, null, 2) + '\n');
+    const recoveredUpdate = install({ sourceRoot, targetRoot: interruptedRoot, update: true });
+    check('interrupted-update-recovered', recoveredUpdate.recoveredInterruptedUpdate, true);
+    check('interrupted-update-succeeds', recoveredUpdate.migrationStatus, 'succeeded');
+    check('interrupted-update-restores-lifecycle',
+      fs.readFileSync(path.join(interruptedRoot, 'ai', 'core', 'lifecycle.md')).equals(interruptedLifecycle), true);
 
     const updateFailRoot = path.join(parent, 'update-copy-fail');
     install({ sourceRoot, targetRoot: updateFailRoot });
@@ -982,7 +1209,7 @@ export function runPortabilitySelfTest(sourceRoot) {
     const partialFailAfter = JSON.parse(
       fs.readFileSync(path.join(partialFailRoot, 'ai', 'project', 'profile.json'), 'utf8')
     );
-    check('update-partial-fail-updated-kit-file', partialFailUpdate.updated.includes('ai/core/lifecycle.md'), true);
+    check('update-partial-fail-does-not-update-kit-file', partialFailUpdate.updated.includes('ai/core/lifecycle.md'), false);
     check('update-partial-fail-reports-error', partialFailUpdate.errors.length > 0, true);
     check('update-partial-fail-does-not-bump-core-version', partialFailAfter.coreVersion, '1.1.0');
     check('update-partial-fail-keeps-name', partialFailAfter.project.name, 'kept-on-partial-fail');
@@ -1011,8 +1238,8 @@ export function runPortabilitySelfTest(sourceRoot) {
     );
     check('update-partial-fail-cli-exit', partialFailCli.status, 4);
     check(
-      'update-partial-fail-cli-explains-partial',
-      (partialFailCli.stdout + partialFailCli.stderr).includes('Kit-owned files in updated were already replaced'),
+      'update-partial-fail-cli-explains-rollback',
+      (partialFailCli.stdout + partialFailCli.stderr).includes('previous configuration was preserved or restored'),
       true
     );
 
@@ -1242,9 +1469,9 @@ export function runPortabilitySelfTest(sourceRoot) {
     );
     const cliConflictOutput = cliConflictRun.stdout + cliConflictRun.stderr;
     check(
-      'installer-cli-conflict-explains-agents-merge',
+      'installer-cli-conflict-explains-preservation',
       cliConflictOutput.includes('AGENTS.md conflict') &&
-        cliConflictOutput.includes('never overwrites or auto-merges user-owned files'),
+        cliConflictOutput.includes('never overwrites or auto-merges user modifications'),
       true
     );
 
@@ -1265,7 +1492,7 @@ export function runPortabilitySelfTest(sourceRoot) {
     );
     check('installer-cli-partial-failure-exit', partialRun.status, 4);
     check('partial-copy-preserves-blocker', fs.readFileSync(path.join(partial, '.cursor'), 'utf8'), 'not-a-directory');
-    check('partial-copy-keeps-earlier-file', fs.existsSync(path.join(partial, 'ai', 'CORE_VERSION')), true);
+    check('partial-copy-applies-no-earlier-file', fs.existsSync(path.join(partial, 'ai', 'CORE_VERSION')), false);
     const partialReport = JSON.parse(
       fs.readFileSync(path.join(partial, 'ai', 'install', 'conflict-report.json'), 'utf8')
     );
@@ -1291,6 +1518,42 @@ export function runPortabilitySelfTest(sourceRoot) {
         .slice(0, 8);
       for (const line of relevant) console.log('  ' + line);
     }
+    const mismatchedSource = path.join(parent, 'mismatched-version-source');
+    fs.cpSync(cleanSource, mismatchedSource, { recursive: true });
+    write(mismatchedSource, 'package.json', JSON.stringify({ name: 'mismatch', version: '9.9.9' }) + '\n');
+    const mismatchedTarget = path.join(parent, 'mismatched-version-target');
+    const mismatchedInstall = install({ sourceRoot: mismatchedSource, targetRoot: mismatchedTarget });
+    check(
+      'source-version-mismatch-rejected',
+      mismatchedInstall.errors.some((error) => error.message.includes('does not match ai/CORE_VERSION')),
+      true
+    );
+    check('source-version-mismatch-applies-nothing', fs.existsSync(path.join(mismatchedTarget, 'ai', 'CORE_VERSION')), false);
+
+    const incompleteSource = path.join(parent, 'incomplete-canonical-source');
+    fs.cpSync(cleanSource, incompleteSource, { recursive: true });
+    fs.rmSync(path.join(incompleteSource, 'ai', 'agents', 'ui-reviewer.md'));
+    const incompleteTarget = path.join(parent, 'incomplete-canonical-target');
+    const incompleteInstall = install({ sourceRoot: incompleteSource, targetRoot: incompleteTarget });
+    check(
+      'incomplete-canonical-source-rejected',
+      incompleteInstall.errors.some((error) => error.path === 'ai/agents/ui-reviewer.md'),
+      true
+    );
+    check('incomplete-canonical-source-applies-nothing', fs.existsSync(path.join(incompleteTarget, 'ai', 'CORE_VERSION')), false);
+
+    const missingRuleSource = path.join(parent, 'missing-canonical-rule-source');
+    fs.cpSync(cleanSource, missingRuleSource, { recursive: true });
+    fs.rmSync(path.join(missingRuleSource, 'ai', 'rules', 'testing-and-quality.md'));
+    const missingRuleTarget = path.join(parent, 'missing-canonical-rule-target');
+    const missingRuleInstall = install({ sourceRoot: missingRuleSource, targetRoot: missingRuleTarget });
+    check(
+      'missing-canonical-rule-rejected',
+      missingRuleInstall.errors.some((error) => error.path === 'ai/rules/testing-and-quality.md'),
+      true
+    );
+    check('missing-canonical-rule-applies-nothing', fs.existsSync(path.join(missingRuleTarget, 'ai', 'CORE_VERSION')), false);
+
     write(cleanSource, '.cursor/rules/figma-implementation-design-qa.mdc', 'local figma rule\n');
     write(cleanSource, '.cursor/rules/git-commit-rules.mdc', 'local git rule\n');
     write(cleanSource, '.cursorrules', 'local\n');

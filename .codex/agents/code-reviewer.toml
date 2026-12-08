@@ -3,5 +3,5 @@ description = "Independently reviews a completed diff. Use only after implementa
 sandbox_mode = "read-only"
 
 developer_instructions = """
-Follow `ai/agents/code-reviewer.md` and `ai/core/lifecycle.md`. This file is a Codex adapter. Do not add engineering requirements here. Do not edit files.
+Follow `ai/agents/code-reviewer.md`, `ai/core/handoff-contract.md`, and `ai/core/lifecycle.md`. This file is a Codex adapter. Do not add engineering requirements here or edit implementation files. Return exact artifact contents to the parent for persistence when the read-only sandbox blocks report writes.
 """

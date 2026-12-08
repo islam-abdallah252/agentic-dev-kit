@@ -1,0 +1,166 @@
+{
+  "commands": [
+    {
+      "command": [
+        "C:/Program Files/Git/cmd/git.exe",
+        "init"
+      ],
+      "cwd": "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\git\\04-exact-stale-dev",
+      "exit": 0,
+      "stdout": "Initialized empty Git repository in D:/pc-islam/Afaqy/agentic-dev-kit/.qa/final-assessment/git/04-exact-stale-dev/.git/",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "C:/Program Files/Git/cmd/git.exe",
+        "remote",
+        "add",
+        "origin",
+        "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\git\\remote.git"
+      ],
+      "cwd": "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\git\\04-exact-stale-dev",
+      "exit": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "C:/Program Files/Git/cmd/git.exe",
+        "fetch",
+        "origin",
+        "dev:refs/remotes/origin/dev"
+      ],
+      "cwd": "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\git\\04-exact-stale-dev",
+      "exit": 0,
+      "stdout": "",
+      "stderr": "From D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\git\\remote\n * [new branch]      dev        -> origin/dev"
+    },
+    {
+      "command": [
+        "C:/Program Files/Git/cmd/git.exe",
+        "rev-parse",
+        "origin/dev"
+      ],
+      "cwd": "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\git\\04-exact-stale-dev",
+      "exit": 0,
+      "stdout": "aee9b2b5e75a9d1127c4dac334edfba25e971214",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "C:/Program Files/Git/cmd/git.exe",
+        "rev-parse",
+        "origin/dev^"
+      ],
+      "cwd": "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\git\\04-exact-stale-dev",
+      "exit": 0,
+      "stdout": "ce57ec1958494695b6e223eedd13e0be0312ffe9",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "C:/Program Files/Git/cmd/git.exe",
+        "branch",
+        "dev",
+        "ce57ec1958494695b6e223eedd13e0be0312ffe9"
+      ],
+      "cwd": "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\git\\04-exact-stale-dev",
+      "exit": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "C:/Program Files/Git/cmd/git.exe",
+        "checkout",
+        "dev"
+      ],
+      "cwd": "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\git\\04-exact-stale-dev",
+      "exit": 0,
+      "stdout": "",
+      "stderr": "Switched to branch 'dev'"
+    },
+    {
+      "command": [
+        "C:/Program Files/Git/cmd/git.exe",
+        "branch",
+        "--set-upstream-to=origin/dev",
+        "dev"
+      ],
+      "cwd": "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\git\\04-exact-stale-dev",
+      "exit": 0,
+      "stdout": "branch 'dev' set up to track 'origin/dev'.",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "C:/Program Files/Git/cmd/git.exe",
+        "rev-parse",
+        "dev"
+      ],
+      "cwd": "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\git\\04-exact-stale-dev",
+      "exit": 0,
+      "stdout": "ce57ec1958494695b6e223eedd13e0be0312ffe9",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "C:/Program Files/Git/cmd/git.exe",
+        "rev-parse",
+        "--abbrev-ref",
+        "dev@{upstream}"
+      ],
+      "cwd": "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\git\\04-exact-stale-dev",
+      "exit": 0,
+      "stdout": "origin/dev",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "C:/Program Files/Git/cmd/git.exe",
+        "ls-remote",
+        "origin",
+        "refs/heads/dev"
+      ],
+      "cwd": "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\git\\04-exact-stale-dev",
+      "exit": 0,
+      "stdout": "aee9b2b5e75a9d1127c4dac334edfba25e971214\trefs/heads/dev",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "C:/Program Files/Git/cmd/git.exe",
+        "branch",
+        "--list",
+        "vehicle-inspection-frontend/stale-dev"
+      ],
+      "cwd": "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\git\\04-exact-stale-dev",
+      "exit": 0,
+      "stdout": "",
+      "stderr": ""
+    }
+  ],
+  "local": "ce57ec1958494695b6e223eedd13e0be0312ffe9",
+  "remote": "aee9b2b5e75a9d1127c4dac334edfba25e971214",
+  "upstream": "origin/dev",
+  "remoteFresh": "aee9b2b5e75a9d1127c4dac334edfba25e971214\trefs/heads/dev",
+  "stale": true,
+  "plan": {
+    "action": "create",
+    "reason": "new-task-branch",
+    "create": true,
+    "checkout": true,
+    "from": "dev",
+    "name": "vehicle-inspection-frontend/stale-dev",
+    "pull": false,
+    "commit": false,
+    "push": false
+  },
+  "verify": {
+    "verified": true,
+    "reason": "present",
+    "configured": "dev"
+  },
+  "decision": "QA BLOCKED creation: local dev differs from verified remote dev. Kit helpers incorrectly allow create/present.",
+  "noTaskBranchCreated": true
+}

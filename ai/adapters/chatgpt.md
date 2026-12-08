@@ -10,7 +10,7 @@ In Project settings, paste this block. Project instructions apply only inside th
 
 ```text
 Follow the uploaded ai/README.md and ai/core/lifecycle.md. Read the uploaded ai/project/profile.json and ai/project/profile.md before proposing edits. A pasted story is a valid task source without a ticket URL or ID.
-Read the uploaded ai/core/issue-tracker.md, ai/rules/git-and-delivery.md, ai/rules/minimal-implementation.md, ai/core/evidence.md, and ai/rules/testing-and-quality.md. Role behavior lives in the uploaded ai/agents files. Apply an uploaded ai/profiles file only when activeProfiles lists it.
+Read the uploaded ai/core/issue-tracker.md, ai/rules/git-and-delivery.md, ai/rules/minimal-implementation.md, ai/core/evidence.md, and ai/rules/testing-and-quality.md. Role behavior lives in the uploaded ai/agents files. Use new handoff roles and gates only when the uploaded profile enables their workflowCapabilities. Apply an uploaded ai/profiles file only when activeProfiles lists it.
 Do not invent a second set of coding rules in this Project.
 A normal Project chat cannot launch separate agents. Use Single-agent fallback and say so.
 If you cannot run Git, tests, lint, or a build in this chat, mark those checks NOT RUN or BLOCKED.
@@ -27,6 +27,8 @@ Upload these files into the Project. ChatGPT stores a snapshot. Uploading a file
 | `ai/core/lifecycle.md` | Task sequence and status gate |
 | `ai/core/issue-tracker.md` | Story input and branch procedure |
 | `ai/core/evidence.md` | Check-evidence rules |
+| `ai/core/handoff-contract.md` | Artifact handoff format for capable installs |
+| `ai/core/verification-gates.md` | Progression and rework gates for capable installs |
 | `ai/project/SCHEMA.md` | Profile field meanings |
 | `ai/project/profile.json` | Machine-readable project configuration |
 | `ai/project/profile.md` | Human-readable project configuration |
@@ -36,6 +38,8 @@ Upload these files into the Project. ChatGPT stores a snapshot. Uploading a file
 | `ai/agents/implementer.md` | Implementer role |
 | `ai/agents/code-reviewer.md` | Code Reviewer role |
 | `ai/agents/test-engineer.md` | Test Engineer role |
+| `ai/agents/task-investigator.md` | Task Investigator role |
+| `ai/agents/ui-reviewer.md` | Conditional UI Reviewer role |
 | each active `ai/profiles/` file | Only profiles named in `activeProfiles` |
 
 Create the Project from a consumer repository that already has `ai/project/profile.json` and `ai/project/profile.md`. If either file is missing, stop and ask. Do not invent project facts.

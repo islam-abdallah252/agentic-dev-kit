@@ -6,6 +6,7 @@
 
 | Field | Meaning |
 | `coreVersion` | Installed kit version. Must match `ai/CORE_VERSION`. The kit release version lives in the kit `package.json`; `ai/CORE_VERSION` is the copy installed into a consumer. `--update` sets this field only after a conflict-free successful update. |
+| `workflowCapabilities` | Installed workflow capabilities. Missing means legacy behavior; `handoff-v1` enables artifact handoffs; adding `verification-gates-v1` enables the complete gated workflow. The installer writes capabilities only after a successful install or update. |
 | `project.name` | Repository or package name, or `unknown`. |
 | `project.type` | Short kind such as `frontend-web` or `library`, or `unknown`. |
 | `packageManager` | `npm`, `pnpm`, `yarn`, `poetry`, `pip`, `go`, `cargo`, `bundler`, `none`, or `unknown`. |

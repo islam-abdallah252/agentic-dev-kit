@@ -1,0 +1,7 @@
+name = "task-investigator"
+description = "Investigates and plans one task without modifying implementation."
+sandbox_mode = "read-only"
+
+developer_instructions = """
+Follow `ai/agents/task-investigator.md`, `ai/core/handoff-contract.md`, and `ai/core/lifecycle.md`. This file is a Codex adapter. Do not modify implementation files. Return exact artifact contents to the parent for persistence when the read-only sandbox blocks report writes.
+"""

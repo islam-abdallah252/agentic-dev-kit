@@ -1,6 +1,6 @@
 # Agentic Dev Kit
 
-Portable engineering instructions for AI coding tools. Core version: **1.3.0**.
+Portable engineering instructions for AI coding tools. Core version: **2.0.0**.
 
 This repository is the standalone source of the `ai/` system. It is not an application. Consumer projects keep their own `ai/project/profile.json` and must never receive this kit’s (nonexistent) product configuration, because the kit ships no populated profile.
 
@@ -32,7 +32,7 @@ Equivalent installer, from the kit clone:
 node ai/install/bootstrap.mjs --target /path/to/your-app
 ```
 
-Update an existing install (overwrites kit-owned files only):
+Update an existing install (replaces only verified-unmodified managed files):
 
 ```bash
 npx --yes /path/to/agentic-dev-kit --target . --update
@@ -88,7 +88,7 @@ Claude Code is not implemented in this version.
 - a stub `ai/project/profile.md` only if that file is missing
 - `ai/install/conflict-report.json`
 
-Without `--update`, it does not overwrite differing files. With `--update`, it overwrites kit-owned `ai/**` files (except profile/report paths), `rules/ticket-branch.md`, and `.codex/agents/**`. It never overwrites `AGENTS.md`, `.cursor/**`, `ai/project/profile.json`, `ai/project/profile.md`, application source, or the consumer `package.json`. Extra target files are never deleted; they may be listed as `obsolete`. It does not copy a source profile and does not commit. The kit `package.json` is not copied into the consumer application.
+Without `--update`, it does not overwrite differing files. With `--update`, it replaces a managed file only when its bytes match the successful-install receipt or a supported official legacy baseline. Modified canonical instructions, `AGENTS.md`, Cursor adapters, and Codex adapters are preserved and reported as conflicts. Extra target files are never deleted. It does not copy a source profile, modify application source or the consumer `package.json`, or commit.
 
 The kit release version is `package.json` `version`. First install writes that value to `ai/CORE_VERSION` (copied) and to a new profile's `coreVersion`. `--update` sets `profile.coreVersion` only after a conflict-free successful update.
 
@@ -140,11 +140,11 @@ Full installer contract: `ai/install/README.md` and `ai/install/QUICKSTART.md`. 
 
 If a destination file already exists and its bytes differ, a normal install leaves it unchanged, writes `ai/install/conflict-report.json`, and exits **3**. It never overwrites or auto-merges a user-owned file, including `AGENTS.md`.
 
-With `--update`, kit-owned differing files are replaced and listed in `updated` even if the run later hits a user-owned conflict or a copy error. `profile.coreVersion` is not bumped in that case. There is no rollback. Retrying `--update` after you merge conflicts is safe for user-owned files.
+With `--update`, all conflicts and readable destination errors are found before apply. A conflict prevents every planned migration change. Apply failures restore backups, and a later run recovers an interrupted transaction from its journal before retrying. Version and workflow capabilities activate only after the other files apply successfully.
 
 Validation requires `AGENTS.md` to point at `ai/README.md`, `ai/core/lifecycle.md`, and Single-agent fallback. If the installer reports an `AGENTS.md` conflict, merge that file by hand before `node ai/validate.mjs` can pass.
 
-Exit **4** means a copy failed or `ai/CORE_VERSION` could not be read. Kit-owned files already listed in `updated` stay replaced; there is no rollback.
+Exit **4** means preflight, apply, rollback, or recovery failed. The migration report gives the recovery status and manual actions; a successful rollback keeps the previous working configuration.
 
 Exit **1** means the command was invoked without `--target` (or `--materialize-cursor`), with `--update` and no `--target`, with `--source`, or on Node.js older than 18.
 

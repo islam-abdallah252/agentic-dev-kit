@@ -4,12 +4,16 @@
 
 Core version: see `ai/CORE_VERSION`. The kit release version is the kit `package.json` `version`; those two values must match in this repository.
 
+Workflow activation is version-aware. A missing `workflowCapabilities` field is a legacy installation. `handoff-v1` enables `ai/core/handoff-contract.md`; `verification-gates-v1` together with it enables `ai/core/verification-gates.md`. New roles and gates are never inferred for an unupdated project.
+
 ## Authority
 
 | Path | Role |
 | `ai/core/lifecycle.md` | Canonical task sequence, gap analysis, and final report |
 | `ai/core/issue-tracker.md` | Canonical story input and branch procedure |
 | `ai/core/evidence.md` | Canonical check-evidence rules |
+| `ai/core/handoff-contract.md` | Canonical task artifact and agent handoff format |
+| `ai/core/verification-gates.md` | Entry, exit, progression, and rework gates |
 | `ai/rules/git-and-delivery.md` | Canonical commit approval policy |
 | `ai/rules/minimal-implementation.md` | Canonical smallest-sufficient-solution policy |
 | `ai/project/profile.json` | This repository's configuration |
@@ -52,18 +56,39 @@ If an adapter disagrees with `ai/core/` or `ai/rules/git-and-delivery.md`, follo
 
 ## What to read for a task
 
-Before the first application edit, read:
+Load instructions by phase. Do not reload every canonical file at every step when the current phase does not need it. Tool-specific loading is in `ai/adapters/`.
 
-1. `ai/core/lifecycle.md`
+### Bootstrap (before the first application edit)
+
+1. `ai/core/lifecycle.md` — mode selection, status vocabulary, check ownership, and the active sequence
 2. `ai/project/profile.json` and `ai/project/profile.md`
 3. `ai/core/issue-tracker.md` for story input and branch preparation
-4. `ai/rules/git-and-delivery.md`
-5. `ai/rules/minimal-implementation.md`
-6. `ai/core/evidence.md` and `ai/rules/testing-and-quality.md` when changing behavior
-7. Each active technology profile named by the profile
-8. The role file for the phase you are performing
+4. The role file for the phase you are about to perform
 
-Tool-specific loading is in `ai/adapters/`.
+### Implement
+
+1. `ai/rules/minimal-implementation.md`
+2. Each active technology profile named by the profile for files you will change
+3. `ai/agents/implementer.md` when acting as Implementer
+4. When `handoff-v1` is enabled: `ai/core/handoff-contract.md` and the required prior artifacts
+
+### Review
+
+1. `ai/agents/code-reviewer.md`
+2. `ai/rules/minimal-implementation.md` when judging overengineering
+3. When `handoff-v1` is enabled: `ai/core/handoff-contract.md` and the required prior artifacts
+
+### Test
+
+1. `ai/agents/test-engineer.md`
+2. `ai/rules/testing-and-quality.md` and `ai/core/evidence.md`
+3. The project profile command list
+4. When `handoff-v1` is enabled: `ai/core/handoff-contract.md` and the required prior artifacts
+
+### Deliver
+
+1. `ai/rules/git-and-delivery.md` before staging or committing
+2. Final-report and status rules in `ai/core/lifecycle.md`
 
 ## Install and discovery
 

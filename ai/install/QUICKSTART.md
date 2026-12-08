@@ -1,5 +1,7 @@
 # Install into another repository
 
+An update is atomic: conflicts are reported before changes apply, and apply failures roll back. After success, inspect `ai/install/conflict-report.json` for the previous/new versions, added/updated/preserved files, conflicts, migration status, and manual actions. Missing `workflowCapabilities` means the project remains on its legacy workflow until a successful update.
+
 From a repository that already contains this system:
 
 ```bash
@@ -52,7 +54,7 @@ or, from a local clone:
 node ai/install/bootstrap.mjs --target /path/to/your-app --update
 ```
 
-`--target` is required. `--update` overwrites kit-owned files that differ, copies missing kit files, and leaves `AGENTS.md`, `.cursor/**`, and the project profile for manual conflict resolution. Extra files in the target are never deleted. `profile.coreVersion` is updated to the kit `package.json` version only if the run has no copy errors and no unresolved conflicts. Other profile fields are left unchanged. The consumer `package.json` is never modified. If the run exits 3 or 4, kit-owned files already listed in `updated` stay replaced; retry `--update` after resolving conflicts. User-owned files are not overwritten on retry.
+`--target` is required. `--update` replaces verified-unmodified managed files, copies missing files, and preserves modified instructions or adapters as conflicts. Extra target files and the consumer `package.json` are never modified. Version and workflow capabilities activate only after an atomic successful migration. Exit 3 applies no planned changes; exit 4 preserves or restores the previous configuration. Follow the migration report's manual actions and retry.
 
 Commit approval, push approval, and profile edits stay manual. Bootstrap does not commit.
 

@@ -1,0 +1,386 @@
+{
+  "runs": [
+    {
+      "name": "validate",
+      "command": [
+        "C:\\Program Files\\WindowsApps\\OpenAI.CodexPrimaryRuntime.v26-1130-1169-0_26.1130.1169.0_x64__3k8sg7r9htsxt\\dependencies\\node\\bin\\node.exe",
+        "ai/validate.mjs"
+      ],
+      "cwd": "D:\\pc-islam\\Afaqy\\agentic-dev-kit",
+      "exit": 0
+    },
+    {
+      "name": "self-test",
+      "command": [
+        "C:\\Program Files\\WindowsApps\\OpenAI.CodexPrimaryRuntime.v26-1130-1169-0_26.1130.1169.0_x64__3k8sg7r9htsxt\\dependencies\\node\\bin\\node.exe",
+        "ai/validate.mjs",
+        "--self-test"
+      ],
+      "cwd": "D:\\pc-islam\\Afaqy\\agentic-dev-kit",
+      "exit": 0
+    },
+    {
+      "name": "install",
+      "command": [
+        "C:\\Program Files\\WindowsApps\\OpenAI.CodexPrimaryRuntime.v26-1130-1169-0_26.1130.1169.0_x64__3k8sg7r9htsxt\\dependencies\\node\\bin\\node.exe",
+        "ai/install/bootstrap.mjs",
+        "--target",
+        "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\regression\\consumer"
+      ],
+      "cwd": "D:\\pc-islam\\Afaqy\\agentic-dev-kit",
+      "exit": 0
+    },
+    {
+      "name": "false-ready-review-fail",
+      "command": [
+        "C:\\Program Files\\WindowsApps\\OpenAI.CodexPrimaryRuntime.v26-1130-1169-0_26.1130.1169.0_x64__3k8sg7r9htsxt\\dependencies\\node\\bin\\node.exe",
+        "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\regression\\consumer\\ai\\validate.mjs"
+      ],
+      "cwd": "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\regression\\consumer",
+      "exit": 0
+    },
+    {
+      "name": "false-ready-review-blocked",
+      "command": [
+        "C:\\Program Files\\WindowsApps\\OpenAI.CodexPrimaryRuntime.v26-1130-1169-0_26.1130.1169.0_x64__3k8sg7r9htsxt\\dependencies\\node\\bin\\node.exe",
+        "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\regression\\consumer\\ai\\validate.mjs"
+      ],
+      "cwd": "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\regression\\consumer",
+      "exit": 0
+    },
+    {
+      "name": "false-ready-test-fail",
+      "command": [
+        "C:\\Program Files\\WindowsApps\\OpenAI.CodexPrimaryRuntime.v26-1130-1169-0_26.1130.1169.0_x64__3k8sg7r9htsxt\\dependencies\\node\\bin\\node.exe",
+        "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\regression\\consumer\\ai\\validate.mjs"
+      ],
+      "cwd": "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\regression\\consumer",
+      "exit": 0
+    },
+    {
+      "name": "missing-state-fields",
+      "command": [
+        "C:\\Program Files\\WindowsApps\\OpenAI.CodexPrimaryRuntime.v26-1130-1169-0_26.1130.1169.0_x64__3k8sg7r9htsxt\\dependencies\\node\\bin\\node.exe",
+        "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\regression\\consumer\\ai\\validate.mjs"
+      ],
+      "cwd": "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\regression\\consumer",
+      "exit": 0
+    },
+    {
+      "name": "invalid-stage",
+      "command": [
+        "C:\\Program Files\\WindowsApps\\OpenAI.CodexPrimaryRuntime.v26-1130-1169-0_26.1130.1169.0_x64__3k8sg7r9htsxt\\dependencies\\node\\bin\\node.exe",
+        "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\regression\\consumer\\ai\\validate.mjs"
+      ],
+      "cwd": "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\regression\\consumer",
+      "exit": 0
+    },
+    {
+      "name": "invalid-state-status",
+      "command": [
+        "C:\\Program Files\\WindowsApps\\OpenAI.CodexPrimaryRuntime.v26-1130-1169-0_26.1130.1169.0_x64__3k8sg7r9htsxt\\dependencies\\node\\bin\\node.exe",
+        "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\regression\\consumer\\ai\\validate.mjs"
+      ],
+      "cwd": "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\regression\\consumer",
+      "exit": 0
+    },
+    {
+      "name": "incorrect-role-order",
+      "command": [
+        "C:\\Program Files\\WindowsApps\\OpenAI.CodexPrimaryRuntime.v26-1130-1169-0_26.1130.1169.0_x64__3k8sg7r9htsxt\\dependencies\\node\\bin\\node.exe",
+        "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\regression\\consumer\\ai\\validate.mjs"
+      ],
+      "cwd": "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\regression\\consumer",
+      "exit": 0
+    },
+    {
+      "name": "unresolved-blocker-final-ready",
+      "command": [
+        "C:\\Program Files\\WindowsApps\\OpenAI.CodexPrimaryRuntime.v26-1130-1169-0_26.1130.1169.0_x64__3k8sg7r9htsxt\\dependencies\\node\\bin\\node.exe",
+        "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\regression\\consumer\\ai\\validate.mjs"
+      ],
+      "cwd": "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\regression\\consumer",
+      "exit": 0
+    },
+    {
+      "name": "missing-artifact",
+      "command": [
+        "C:\\Program Files\\WindowsApps\\OpenAI.CodexPrimaryRuntime.v26-1130-1169-0_26.1130.1169.0_x64__3k8sg7r9htsxt\\dependencies\\node\\bin\\node.exe",
+        "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\regression\\consumer\\ai\\validate.mjs"
+      ],
+      "cwd": "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\regression\\consumer",
+      "exit": 1
+    },
+    {
+      "name": "malformed-report",
+      "command": [
+        "C:\\Program Files\\WindowsApps\\OpenAI.CodexPrimaryRuntime.v26-1130-1169-0_26.1130.1169.0_x64__3k8sg7r9htsxt\\dependencies\\node\\bin\\node.exe",
+        "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\regression\\consumer\\ai\\validate.mjs"
+      ],
+      "cwd": "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\regression\\consumer",
+      "exit": 1
+    },
+    {
+      "name": "stale-pass-over-new-fail",
+      "command": [
+        "C:\\Program Files\\WindowsApps\\OpenAI.CodexPrimaryRuntime.v26-1130-1169-0_26.1130.1169.0_x64__3k8sg7r9htsxt\\dependencies\\node\\bin\\node.exe",
+        "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\regression\\consumer\\ai\\validate.mjs"
+      ],
+      "cwd": "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\regression\\consumer",
+      "exit": 0
+    },
+    {
+      "name": "completed-stages-missing-reports",
+      "command": [
+        "C:\\Program Files\\WindowsApps\\OpenAI.CodexPrimaryRuntime.v26-1130-1169-0_26.1130.1169.0_x64__3k8sg7r9htsxt\\dependencies\\node\\bin\\node.exe",
+        "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\regression\\consumer\\ai\\validate.mjs"
+      ],
+      "cwd": "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\regression\\consumer",
+      "exit": 0
+    },
+    {
+      "name": "meaningless-evidence",
+      "command": [
+        "C:\\Program Files\\WindowsApps\\OpenAI.CodexPrimaryRuntime.v26-1130-1169-0_26.1130.1169.0_x64__3k8sg7r9htsxt\\dependencies\\node\\bin\\node.exe",
+        "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\regression\\consumer\\ai\\validate.mjs"
+      ],
+      "cwd": "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\regression\\consumer",
+      "exit": 0
+    },
+    {
+      "name": "legacy-no-docs-aee9b2b",
+      "command": [
+        "C:\\Program Files\\WindowsApps\\OpenAI.CodexPrimaryRuntime.v26-1130-1169-0_26.1130.1169.0_x64__3k8sg7r9htsxt\\dependencies\\node\\bin\\node.exe",
+        "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\regression\\legacy-no-docs\\aee9b2b\\ai\\validate.mjs"
+      ],
+      "cwd": "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\regression\\legacy-no-docs\\aee9b2b",
+      "exit": 0
+    },
+    {
+      "name": "legacy-update-no-docs-aee9b2b",
+      "command": [
+        "C:\\Program Files\\WindowsApps\\OpenAI.CodexPrimaryRuntime.v26-1130-1169-0_26.1130.1169.0_x64__3k8sg7r9htsxt\\dependencies\\node\\bin\\node.exe",
+        "ai/install/bootstrap.mjs",
+        "--target",
+        "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\regression\\legacy-no-docs\\aee9b2b",
+        "--update"
+      ],
+      "cwd": "D:\\pc-islam\\Afaqy\\agentic-dev-kit",
+      "exit": 0
+    },
+    {
+      "name": "legacy-no-docs-ce57ec1",
+      "command": [
+        "C:\\Program Files\\WindowsApps\\OpenAI.CodexPrimaryRuntime.v26-1130-1169-0_26.1130.1169.0_x64__3k8sg7r9htsxt\\dependencies\\node\\bin\\node.exe",
+        "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\regression\\legacy-no-docs\\ce57ec1\\ai\\validate.mjs"
+      ],
+      "cwd": "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\regression\\legacy-no-docs\\ce57ec1",
+      "exit": 0
+    },
+    {
+      "name": "legacy-update-no-docs-ce57ec1",
+      "command": [
+        "C:\\Program Files\\WindowsApps\\OpenAI.CodexPrimaryRuntime.v26-1130-1169-0_26.1130.1169.0_x64__3k8sg7r9htsxt\\dependencies\\node\\bin\\node.exe",
+        "ai/install/bootstrap.mjs",
+        "--target",
+        "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\regression\\legacy-no-docs\\ce57ec1",
+        "--update"
+      ],
+      "cwd": "D:\\pc-islam\\Afaqy\\agentic-dev-kit",
+      "exit": 0
+    },
+    {
+      "name": "legacy-no-docs-22f8769",
+      "command": [
+        "C:\\Program Files\\WindowsApps\\OpenAI.CodexPrimaryRuntime.v26-1130-1169-0_26.1130.1169.0_x64__3k8sg7r9htsxt\\dependencies\\node\\bin\\node.exe",
+        "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\regression\\legacy-no-docs\\22f8769\\ai\\validate.mjs"
+      ],
+      "cwd": "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\regression\\legacy-no-docs\\22f8769",
+      "exit": 0
+    },
+    {
+      "name": "legacy-update-no-docs-22f8769",
+      "command": [
+        "C:\\Program Files\\WindowsApps\\OpenAI.CodexPrimaryRuntime.v26-1130-1169-0_26.1130.1169.0_x64__3k8sg7r9htsxt\\dependencies\\node\\bin\\node.exe",
+        "ai/install/bootstrap.mjs",
+        "--target",
+        "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\regression\\legacy-no-docs\\22f8769",
+        "--update"
+      ],
+      "cwd": "D:\\pc-islam\\Afaqy\\agentic-dev-kit",
+      "exit": 0
+    },
+    {
+      "name": "legacy-no-docs-581a5af",
+      "command": [
+        "C:\\Program Files\\WindowsApps\\OpenAI.CodexPrimaryRuntime.v26-1130-1169-0_26.1130.1169.0_x64__3k8sg7r9htsxt\\dependencies\\node\\bin\\node.exe",
+        "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\regression\\legacy-no-docs\\581a5af\\ai\\validate.mjs"
+      ],
+      "cwd": "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\regression\\legacy-no-docs\\581a5af",
+      "exit": 0
+    },
+    {
+      "name": "legacy-update-no-docs-581a5af",
+      "command": [
+        "C:\\Program Files\\WindowsApps\\OpenAI.CodexPrimaryRuntime.v26-1130-1169-0_26.1130.1169.0_x64__3k8sg7r9htsxt\\dependencies\\node\\bin\\node.exe",
+        "ai/install/bootstrap.mjs",
+        "--target",
+        "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\regression\\legacy-no-docs\\581a5af",
+        "--update"
+      ],
+      "cwd": "D:\\pc-islam\\Afaqy\\agentic-dev-kit",
+      "exit": 0
+    },
+    {
+      "name": "legacy-no-docs-7692467",
+      "command": [
+        "C:\\Program Files\\WindowsApps\\OpenAI.CodexPrimaryRuntime.v26-1130-1169-0_26.1130.1169.0_x64__3k8sg7r9htsxt\\dependencies\\node\\bin\\node.exe",
+        "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\regression\\legacy-no-docs\\7692467\\ai\\validate.mjs"
+      ],
+      "cwd": "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\regression\\legacy-no-docs\\7692467",
+      "exit": 0
+    },
+    {
+      "name": "legacy-update-no-docs-7692467",
+      "command": [
+        "C:\\Program Files\\WindowsApps\\OpenAI.CodexPrimaryRuntime.v26-1130-1169-0_26.1130.1169.0_x64__3k8sg7r9htsxt\\dependencies\\node\\bin\\node.exe",
+        "ai/install/bootstrap.mjs",
+        "--target",
+        "D:\\pc-islam\\Afaqy\\agentic-dev-kit\\.qa\\final-assessment\\regression\\legacy-no-docs\\7692467",
+        "--update"
+      ],
+      "cwd": "D:\\pc-islam\\Afaqy\\agentic-dev-kit",
+      "exit": 0
+    }
+  ],
+  "probes": [
+    {
+      "name": "false-ready-review-fail",
+      "exit": 0,
+      "acceptedInvalid": true
+    },
+    {
+      "name": "false-ready-review-blocked",
+      "exit": 0,
+      "acceptedInvalid": true
+    },
+    {
+      "name": "false-ready-test-fail",
+      "exit": 0,
+      "acceptedInvalid": true
+    },
+    {
+      "name": "missing-state-fields",
+      "exit": 0,
+      "acceptedInvalid": true
+    },
+    {
+      "name": "invalid-stage",
+      "exit": 0,
+      "acceptedInvalid": true
+    },
+    {
+      "name": "invalid-state-status",
+      "exit": 0,
+      "acceptedInvalid": true
+    },
+    {
+      "name": "incorrect-role-order",
+      "exit": 0,
+      "acceptedInvalid": true
+    },
+    {
+      "name": "unresolved-blocker-final-ready",
+      "exit": 0,
+      "acceptedInvalid": true
+    },
+    {
+      "name": "missing-artifact",
+      "exit": 1,
+      "acceptedInvalid": false
+    },
+    {
+      "name": "malformed-report",
+      "exit": 1,
+      "acceptedInvalid": false
+    },
+    {
+      "name": "stale-pass-over-new-fail",
+      "exit": 0,
+      "acceptedInvalid": true
+    },
+    {
+      "name": "completed-stages-missing-reports",
+      "exit": 0,
+      "acceptedInvalid": true
+    },
+    {
+      "name": "meaningless-evidence",
+      "exit": 0,
+      "acceptedInvalid": true
+    }
+  ],
+  "legacy": [
+    {
+      "commit": "aee9b2b",
+      "profileDocumentationPresentBefore": false,
+      "unupdatedValidatorExit": 0,
+      "updateExit": 0,
+      "profileDocumentationPresentAfter": true,
+      "capabilities": [
+        "handoff-v1",
+        "verification-gates-v1"
+      ],
+      "coreVersion": "2.0.0"
+    },
+    {
+      "commit": "ce57ec1",
+      "profileDocumentationPresentBefore": false,
+      "unupdatedValidatorExit": 0,
+      "updateExit": 0,
+      "profileDocumentationPresentAfter": true,
+      "capabilities": [
+        "handoff-v1",
+        "verification-gates-v1"
+      ],
+      "coreVersion": "2.0.0"
+    },
+    {
+      "commit": "22f8769",
+      "profileDocumentationPresentBefore": false,
+      "unupdatedValidatorExit": 0,
+      "updateExit": 0,
+      "profileDocumentationPresentAfter": true,
+      "capabilities": [
+        "handoff-v1",
+        "verification-gates-v1"
+      ],
+      "coreVersion": "2.0.0"
+    },
+    {
+      "commit": "581a5af",
+      "profileDocumentationPresentBefore": false,
+      "unupdatedValidatorExit": 0,
+      "updateExit": 0,
+      "profileDocumentationPresentAfter": true,
+      "capabilities": [
+        "handoff-v1",
+        "verification-gates-v1"
+      ],
+      "coreVersion": "2.0.0"
+    },
+    {
+      "commit": "7692467",
+      "profileDocumentationPresentBefore": false,
+      "unupdatedValidatorExit": 0,
+      "updateExit": 0,
+      "profileDocumentationPresentAfter": true,
+      "capabilities": [
+        "handoff-v1",
+        "verification-gates-v1"
+      ],
+      "coreVersion": "2.0.0"
+    }
+  ],
+  "kitUnchanged": true
+}

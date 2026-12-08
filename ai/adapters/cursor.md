@@ -38,11 +38,11 @@ If those tools fail, stop and ask. Do not invent the ticket.
 
 Follow `ai/core/lifecycle.md`. Read `ai/project/profile.json` before the first application edit.
 
-Launch each phase with the Task tool. Set `subagent_type` to `implementer`, `code-reviewer`, or `test-engineer`. Leave `run_in_background` false. Set `model` only when the user requests one; otherwise omit it so the agent uses `inherit`.
+Launch each enabled phase with the Task tool. Set `subagent_type` to `task-investigator`, `implementer`, `code-reviewer`, `test-engineer`, or conditional `ui-reviewer`. Pass actual artifact paths from `ai/core/handoff-contract.md`; do not substitute a chat summary. Do not load new roles when the installed profile lacks the corresponding workflow capability. Leave `run_in_background` false. Set `model` only when the user requests one; otherwise omit it so the agent uses `inherit`.
 
-The subagent does not see the parent conversation. Put the user story, acceptance criteria, ticket ID when one exists, branch name, retrieved ticket text when retrieval ran, constraints, paths, and the prior verdict in the prompt.
+The subagent does not see the parent conversation. When `handoff-v1` is enabled, pass the Context Handoff Contract minimum fields for the target phase from `ai/core/handoff-contract.md`, plus the required artifact paths; do not paste full prior reports. When `handoff-v1` is not enabled, put the user story, acceptance criteria, ticket ID when one exists, branch name, retrieved ticket text when retrieval ran, constraints, paths, and the prior verdict in the prompt.
 
-Manual invocation also works: `/implementer`, `/code-reviewer`, `/test-engineer`.
+Manual invocation also works: `/task-investigator`, `/implementer`, `/code-reviewer`, `/test-engineer`, `/ui-reviewer`.
 
 `code-reviewer` is `readonly: true`, which blocks that subagent from editing. It does not stop the parent or another subagent from editing. Cursor does not hard-lock the sequence. If a separate subagent was not launched, label the report **Single-agent fallback**.
 
