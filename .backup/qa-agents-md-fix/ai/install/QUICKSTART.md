@@ -1,0 +1,80 @@
+# Install into another repository
+
+An update is atomic: conflicts are reported before changes apply, and apply failures roll back. After success, inspect `ai/install/conflict-report.json` for the previous/new versions, added/updated/preserved files, conflicts, migration status, and manual actions. Missing `workflowCapabilities` means the project remains on its legacy workflow until a successful update.
+
+From a repository that already contains this system:
+
+```bash
+node ai/install/bootstrap.mjs --target /path/to/other-repo
+```
+
+Then, in the other repository:
+
+```bash
+node ai/discovery/discover.mjs --cli --root . --write-draft ai/project/discovery-report.json
+node ai/discovery/generate-profile.mjs --root .
+node ai/validate.mjs
+```
+
+`node ai/validate.mjs` validates the repository that contains that script, not the current working directory. From another directory, invoke the consumer’s `ai/validate.mjs` by absolute path, or pass `--root /path/to/repo`.
+
+Review and edit `ai/project/profile.json` and `ai/project/profile.md`. Generation copies only verified evidence. The installer may already have set `branch.base` from the target `refs/remotes/origin/HEAD`. If that ref is missing, leave `branch.base` as `unknown` until you confirm it. Do not guess `main` or `dev`, and do not copy the source kit's base. Proposed technology profiles appear in `profile.md`; add an id to `activeProfiles` only when the evidence supports it. Run bootstrap again after adding `angular-typescript`, `angular-html`, or `angular-scss` if you want the matching Cursor rule written from `ai/templates/cursor/`. Re-running generation without `--overwrite` will not replace a reviewed profile.
+
+`ai/validate.mjs` in a fresh install checks the portable structure and the filled profile. It does not require Jira, Angular, or this repository's branch names. A profile that is still `unknown` fails closed on commit-message validation until you set `commits.headerPattern`.
+
+Optional Cursor branch-guard hook (separate from install):
+
+```bash
+node ai/install/bootstrap.mjs --materialize-cursor
+```
+
+That command is opt-in. It merges fail-closed hook entries and does not delete other hook commands.
+
+## Conflicts
+
+Bootstrap plans the copy before it writes managed files. Exit code 3 means at least one conflict. No planned file is applied, and the previous configuration stays in place. Bootstrap does not overwrite a conflicting file.
+
+`AGENTS.md` is the project entry point. Extra project instructions do not by themselves make it a full-file conflict.
+
+- Region markers are `<!-- ADK-MANAGED:BEGIN -->`, `<!-- ADK-MANAGED:END -->`, `<!-- ADK-PROJECT:BEGIN -->`, and `<!-- ADK-PROJECT:END -->`. Each marker must appear once, with the managed region before the project region.
+- The managed region is kit-owned. It must keep the pointers to `ai/README.md`, `ai/core/lifecycle.md`, and Single-agent fallback. An edited managed region, broken markers, or a file that drops those phrases is a conflict. The current bytes stay, and no other planned file is applied.
+- The project region is preserved verbatim, including CRLF. A later `--update` may refresh an owned managed region and write those same project bytes back. Project-only edits are not conflicts.
+- Without `--update`, a valid customized `AGENTS.md` is left unchanged and is not a conflict, so missing kit files can still install.
+- An official unmarked 1.2.0, 1.3.0, or pre-marker kit `AGENTS.md` is recognized from its bytes and from `ai/install/legacy-baselines.json`. Without `--update` it is preserved. With `--update` it is replaced by the marked kit template.
+- If that official text appears once inside a larger unmarked file, the surrounding bytes become the project region and are preserved exactly.
+- An unmarked file that contains the three mandatory phrases, is at most 6000 characters, and contains no NUL bytes is kept in full as the project region. `--update` composes the kit managed region around those exact bytes. If the composed file would exceed 6000 characters, the result is a conflict. The installer does not truncate the local file.
+- A differing `.cursor/**`, `ai/core/**`, `ai/agents/**`, `.codex/**`, or any other managed file still blocks the whole run. A valid `AGENTS.md` does not bypass those conflicts.
+
+`ai/install/managed-state.json` stores the full-file SHA-256 of the `AGENTS.md` left on disk after a successful run. When the regions are known it also stores `agentsMd: { managedHash, projectHash, format: "regions-v1" }`. The next `--update` conflicts if the managed hash drifts and does not conflict if only the project hash drifts. A case that keeps the whole current file as the project region records the composed file, not the kit stub alone.
+
+Exit code 4 means preflight, apply, rollback, or recovery failed. Apply writes `ai/install/update-journal.json` and file backups before replacing anything. A caught failure rolls the transaction back and restores the previous `AGENTS.md` if that file was written. The next run recovers an interrupted journal before it plans another migration. Version and workflow capabilities change only after the atomic apply succeeds. If rollback fails, restore the files named by `recoveryPath` and `backupPath` in `ai/install/conflict-report.json`, then retry. Matching files are skipped. Nothing is deleted.
+
+## Updates
+
+Normal reinstall copies missing files, skips identical files, and reports differing files as conflicts. It does not replace customized kit files.
+
+To apply a newer kit to an existing install:
+
+```bash
+npx --yes github:islam-abdallah252/agentic-dev-kit --target . --update
+```
+
+or, from a local clone:
+
+```bash
+node ai/install/bootstrap.mjs --target /path/to/your-app --update
+```
+
+`--target` is required. `--update` replaces verified-unmodified managed files, refreshes an owned `AGENTS.md` managed region while preserving the project region, and copies missing files. Modified instructions or adapters other than that project region stay conflicts. Extra target files and the consumer `package.json` are never modified. Version and workflow capabilities activate only after an atomic successful migration. Exit 3 applies no planned changes. Exit 4 preserves or restores the previous configuration. Follow the migration report's manual actions and retry.
+
+Commit approval, push approval, and profile edits stay manual. Bootstrap does not commit.
+
+## Current limitations
+
+- No Claude Code adapter.
+- Removed upstream kit files are reported in `obsolete` and must be deleted by hand.
+- Cursor file-scoped globs assume `src/**` for Angular templates.
+- The branch guard is Cursor-hook specific (`CURSOR_PROJECT_DIR` or cwd) and must be materialized separately with `--materialize-cursor`.
+- Commit and push approval remain agent policy, not Git hooks.
+- There is no license file yet.
+- An `AGENTS.md` that loses the mandatory phrases, breaks its region markers, or edits the managed region stays in place until it is merged by hand. Validation fails until the managed instructions point at `ai/README.md`, `ai/core/lifecycle.md`, and Single-agent fallback.

@@ -2,6 +2,8 @@
 
 Cursor loads `.cursor/rules/*.mdc` and `.cursor/agents/*.md`. Those files are compatibility layers. The standards live in `ai/`.
 
+Root `AGENTS.md` is not Cursor's primary entry; Codex and other tools may still read it. When present, its managed/project ownership follows `ai/install/QUICKSTART.md` and `ai/adapters/codex.md`. Do not paste `ai/rules/` into `AGENTS.md`.
+
 ## Rules
 
 Each `.mdc` file keeps Cursor metadata (`description`, `alwaysApply`, `globs`) and points at one canonical file. Cursor injects the adapter, not the canonical file. Before applying a rule, read the canonical path named in that adapter.

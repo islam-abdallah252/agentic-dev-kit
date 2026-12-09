@@ -4,6 +4,7 @@
     "1.2.0": {
       "sourceCommits": ["ce57ec1", "22f8769", "581a5af", "7692467"],
       "files": {
+        "AGENTS.md": ["9b1edc3878e74013ee78713c3cc8c877cd97fc59d574cce74f5acf5694d84d81"],
         "ai/CORE_VERSION": ["1e5b51cde515396a9fa762909cf8ca6584ccc564b325d2eebeea76175fe95c4d"],
         "ai/README.md": ["4677e0920b8c3e696f138d479fc91d4187fb150c83ebeda474130dc58d6f086d", "d6924cb9d09a1cf00b6a1d7aa429e4d61b2ad7ff8f968f0cbdbd24b06d6b32ca", "1f572e6dfa7e57b339ec97a82307777934b293a8b02e40973469c7e4337b8854"],
         "ai/discovery/generate-profile.mjs": ["7aae74cf3b441ad4f65afe2524c1a3c3769e0ae593e4d4b8a717b842d80e921b"],
@@ -34,6 +35,7 @@
     "1.3.0": {
       "sourceCommit": "aee9b2b",
       "files": {
+        "AGENTS.md": ["9b1edc3878e74013ee78713c3cc8c877cd97fc59d574cce74f5acf5694d84d81"],
         "ai/CORE_VERSION": ["64d23f858ef51b0f996e4966d4e27c0371b437e2d2787890b1f7ad22d4ec5663"],
         "ai/README.md": ["4677e0920b8c3e696f138d479fc91d4187fb150c83ebeda474130dc58d6f086d"],
         "ai/core/README.md": ["75de66c97d21abc5c4d5d60bed2f0b2f8770fa006d23db2108b36d3c8f3adff7"],

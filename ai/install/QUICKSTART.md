@@ -32,11 +32,23 @@ That command is opt-in. It merges fail-closed hook entries and does not delete o
 
 ## Conflicts
 
-If a destination file already exists and its bytes differ, bootstrap leaves it in place and writes `ai/install/conflict-report.json`. Exit code 3 means at least one conflict. Bootstrap never overwrites or auto-merges a user-owned file, including `AGENTS.md`.
+Bootstrap plans the copy before it writes managed files. Exit code 3 means at least one conflict. No planned file is applied, and the previous configuration stays in place. Bootstrap does not overwrite a conflicting file.
 
-Validation requires `AGENTS.md` to point at `ai/README.md`, `ai/core/lifecycle.md`, and Single-agent fallback. If bootstrap reports an `AGENTS.md` conflict, merge that file by hand before `node ai/validate.mjs` can pass.
+`AGENTS.md` is the project entry point. Extra project instructions do not by themselves make it a full-file conflict.
 
-Exit code 4 means a copy failed or `ai/CORE_VERSION` could not be read. Earlier files stay, and the installer does not roll them back. Resolve the file by hand, then run bootstrap again. Matching files are skipped. Nothing is deleted. A second run with no differences reports no new conflicts.
+- Region markers are `<!-- ADK-MANAGED:BEGIN -->`, `<!-- ADK-MANAGED:END -->`, `<!-- ADK-PROJECT:BEGIN -->`, and `<!-- ADK-PROJECT:END -->`. Each marker must appear once, with the managed region before the project region.
+- Installer conflicts when markers are malformed or the managed region is no longer an owned kit copy. The current bytes stay, and no other planned file is applied. Project-only edits are not conflicts.
+- The project region is preserved verbatim, including CRLF. A later `--update` may refresh an owned managed region and write those same project bytes back.
+- `node ai/validate.mjs` requires the pointers to `ai/README.md`, `ai/core/lifecycle.md`, and Single-agent fallback inside the managed region when markers are present. That phrase check is validation, not a separate installer conflict for a still-owned managed region.
+- Without `--update`, an eligible unmarked customized `AGENTS.md` is left unchanged and is not a conflict, so missing kit files can still install.
+- An official unmarked 1.2.0, 1.3.0, or pre-marker kit `AGENTS.md` is recognized from its bytes and from `ai/install/legacy-baselines.json`. Without `--update` it is preserved. With `--update` it is replaced by the marked kit template.
+- If that official text appears once inside a larger unmarked file, the surrounding bytes become the project region and are preserved exactly.
+- Unmarked customized eligibility (preserve without `--update`, or migrate with `--update`) requires the three mandatory phrases anywhere in the file, no NUL bytes, and a shared policy length of at most 6000 characters. Policy length counts CRLF and LF the same. `--update` composes the kit managed region around those exact bytes. If the composed file would exceed the policy length, the result is a conflict. The installer does not truncate the local file. Installer and validator share that length policy.
+- A differing `.cursor/**`, `ai/core/**`, `ai/agents/**`, `.codex/**`, or any other managed file still blocks the whole run. A valid `AGENTS.md` does not bypass those conflicts.
+
+`ai/install/managed-state.json` stores the full-file SHA-256 of the `AGENTS.md` left on disk after a successful run. It stores `agentsMd: { managedHash, projectHash, format: "regions-v1" }` only when the on-disk file is parseable as regions-v1. A preserved unmarked customized or official file keeps the full-file hash and omits `agentsMd` until a later `--update` writes marked regions. The next `--update` conflicts if the managed hash drifts and does not conflict if only the project hash drifts. A case that keeps the whole current file as the project region records the composed file, not the kit stub alone.
+
+Exit code 4 means preflight, apply, rollback, or recovery failed. Apply writes `ai/install/update-journal.json` and file backups before replacing anything. A caught failure rolls the transaction back and restores the previous `AGENTS.md` if that file was written. The next run recovers an interrupted journal before it plans another migration. Version and workflow capabilities change only after the atomic apply succeeds. If rollback fails, restore the files named by `recoveryPath` and `backupPath` in `ai/install/conflict-report.json`, then retry. Matching files are skipped. Nothing is deleted.
 
 ## Updates
 
@@ -54,7 +66,7 @@ or, from a local clone:
 node ai/install/bootstrap.mjs --target /path/to/your-app --update
 ```
 
-`--target` is required. `--update` replaces verified-unmodified managed files, copies missing files, and preserves modified instructions or adapters as conflicts. Extra target files and the consumer `package.json` are never modified. Version and workflow capabilities activate only after an atomic successful migration. Exit 3 applies no planned changes; exit 4 preserves or restores the previous configuration. Follow the migration report's manual actions and retry.
+`--target` is required. `--update` replaces verified-unmodified managed files, refreshes an owned `AGENTS.md` managed region while preserving the project region, and copies missing files. Modified instructions or adapters other than that project region stay conflicts. Extra target files and the consumer `package.json` are never modified. Version and workflow capabilities activate only after an atomic successful migration. Exit 3 applies no planned changes. Exit 4 preserves or restores the previous configuration. Follow the migration report's manual actions and retry.
 
 Commit approval, push approval, and profile edits stay manual. Bootstrap does not commit.
 
@@ -66,4 +78,4 @@ Commit approval, push approval, and profile edits stay manual. Bootstrap does no
 - The branch guard is Cursor-hook specific (`CURSOR_PROJECT_DIR` or cwd) and must be materialized separately with `--materialize-cursor`.
 - Commit and push approval remain agent policy, not Git hooks.
 - There is no license file yet.
-- An existing `AGENTS.md` that differs is left in place (exit 3). Validation fails until it is merged by hand.
+- An `AGENTS.md` with a tampered managed region or broken markers stays in place as an installer conflict until it is merged by hand. Validation fails until the managed region points at `ai/README.md`, `ai/core/lifecycle.md`, and Single-agent fallback.

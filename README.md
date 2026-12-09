@@ -88,7 +88,7 @@ Claude Code is not implemented in this version.
 - a stub `ai/project/profile.md` only if that file is missing
 - `ai/install/conflict-report.json`
 
-Without `--update`, it does not overwrite differing files. With `--update`, it replaces a managed file only when its bytes match the successful-install receipt or a supported official legacy baseline. Modified canonical instructions, `AGENTS.md`, Cursor adapters, and Codex adapters are preserved and reported as conflicts. Extra target files are never deleted. It does not copy a source profile, modify application source or the consumer `package.json`, or commit.
+Without `--update`, it does not overwrite differing files. With `--update`, it replaces a managed file only when its bytes match the successful-install receipt or a supported official legacy baseline. Modified canonical instructions, Cursor adapters, and Codex adapters are preserved and reported as conflicts. `AGENTS.md` is region-owned: the managed region stays kit-owned, and the project region is preserved verbatim. An edited managed region, broken markers, or an unmarked file that fails eligibility still conflict; project-only edits do not. Extra target files are never deleted. It does not copy a source profile, modify application source or the consumer `package.json`, or commit.
 
 The kit release version is `package.json` `version`. First install writes that value to `ai/CORE_VERSION` (copied) and to a new profile's `coreVersion`. `--update` sets `profile.coreVersion` only after a conflict-free successful update.
 
@@ -138,11 +138,11 @@ Full installer contract: `ai/install/README.md` and `ai/install/QUICKSTART.md`. 
 
 ## Conflicts
 
-If a destination file already exists and its bytes differ, a normal install leaves it unchanged, writes `ai/install/conflict-report.json`, and exits **3**. It never overwrites or auto-merges a user-owned file, including `AGENTS.md`.
+If a destination file already exists and its bytes differ, a normal install leaves it unchanged, writes `ai/install/conflict-report.json`, and exits **3**. It never overwrites or auto-merges a user-owned full file. Other managed files still use that strict full-file conflict detection. `AGENTS.md` is the exception: without `--update`, a valid customized file is preserved and is not a conflict so missing kit files can still install; with `--update`, an owned managed region may be refreshed while the project region stays byte-identical.
 
 With `--update`, all conflicts and readable destination errors are found before apply. A conflict prevents every planned migration change. Apply failures restore backups, and a later run recovers an interrupted transaction from its journal before retrying. Version and workflow capabilities activate only after the other files apply successfully.
 
-Validation requires `AGENTS.md` to point at `ai/README.md`, `ai/core/lifecycle.md`, and Single-agent fallback. If the installer reports an `AGENTS.md` conflict, merge that file by hand before `node ai/validate.mjs` can pass.
+Validation requires the `AGENTS.md` managed region to point at `ai/README.md`, `ai/core/lifecycle.md`, and Single-agent fallback when region markers are present. That phrase check is validation, not a separate installer conflict for a still-owned managed region. If the installer reports an `AGENTS.md` conflict (managed-region tampering, malformed markers, or unmarked-file eligibility failure), merge that file by hand before `node ai/validate.mjs` can pass. Project-only text is not a conflict.
 
 Exit **4** means preflight, apply, rollback, or recovery failed. The migration report gives the recovery status and manual actions; a successful rollback keeps the previous working configuration.
 
@@ -167,7 +167,7 @@ node ai/validate.mjs --self-test
 - The branch guard is Cursor-hook specific (`CURSOR_PROJECT_DIR` or cwd) and must be materialized separately with `--materialize-cursor`.
 - Commit and push approval remain agent policy, not Git hooks.
 - There is no license file yet.
-- An existing `AGENTS.md` that differs is left in place (exit 3). Validation fails until it is merged by hand.
+- An `AGENTS.md` with a tampered managed region or broken markers stays in place as an installer conflict until it is merged by hand. Validation fails until the managed instructions point at `ai/README.md`, `ai/core/lifecycle.md`, and Single-agent fallback.
 - Live `npx --yes github:islam-abdallah252/agentic-dev-kit` is not usable until `package.json` and `ai/install/cli.mjs` are on origin `main`. Use a local clone until then.
 
 ## Authority

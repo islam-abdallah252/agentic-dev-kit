@@ -3,6 +3,16 @@ import os from 'os';
 import path from 'path';
 import { spawnSync } from 'child_process';
 import { fileURLToPath } from 'url';
+import {
+  agentsExceedsMaxLength,
+  agentsMarkerPresent,
+  AGENTS_MANDATORY_PHRASES,
+  AGENTS_MAX_LENGTH,
+  agentsPolicyLength,
+  composeAgentsFile,
+  managedRegionContainsMandatoryPhrases,
+  parseAgentsRegions,
+} from './lib/agents-md.mjs';
 import { loadProfile, validateCommitMessage } from './lib/policy.mjs';
 import { runPortabilitySelfTest } from './portability-self-test.mjs';
 
@@ -832,10 +842,21 @@ if (reviewer && reviewer.fields.readonly !== 'true') {
 }
 
 const agentsMd = read('AGENTS.md');
-for (const phrase of ['ai/README.md', 'ai/core/lifecycle.md', 'Single-agent fallback']) {
-  if (!agentsMd.includes(phrase)) fail('AGENTS.md missing ' + phrase);
+if (agentsMarkerPresent(agentsMd)) {
+  const agentsRegions = parseAgentsRegions(agentsMd);
+  if (!agentsRegions) fail('AGENTS.md has malformed region markers');
+  else if (!managedRegionContainsMandatoryPhrases(agentsMd)) {
+    const managedRegion = agentsRegions.managed.toString('utf8');
+    for (const phrase of AGENTS_MANDATORY_PHRASES) {
+      if (!managedRegion.includes(phrase)) fail('AGENTS.md managed region missing ' + phrase);
+    }
+  }
+} else {
+  for (const phrase of AGENTS_MANDATORY_PHRASES) {
+    if (!agentsMd.includes(phrase)) fail('AGENTS.md missing ' + phrase);
+  }
 }
-if (agentsMd.length > 6000) fail('AGENTS.md is too large for the Codex default budget');
+if (agentsExceedsMaxLength(agentsMd)) fail('AGENTS.md is too large for the Codex default budget');
 
 const ticketPointer = read('rules/ticket-branch.md');
 if (!ticketPointer.includes('ai/rules/jira-and-branch.md')) fail('ticket-branch pointer is stale');
@@ -1671,6 +1692,92 @@ if (process.argv.includes('--self-test')) {
       append:
         "\nDo not group files by folder first. Do not ever group files by folder first. Files should not be grouped by folder first. No files may be grouped by folder first. Never create one commit per file when related files form one logical change. Never ever create one commit per file. One commit per file is not required. One commit per file cannot be required. One commit per file can't be required.\n",
     },
+    {
+      name: 'agents-md-mandatory-managed-pass',
+      expected: 0,
+      file: 'AGENTS.md',
+      replace: [
+        '<!-- ADK-PROJECT:END -->',
+        'Local project notes stay in the project region.\n<!-- ADK-PROJECT:END -->',
+      ],
+    },
+    {
+      name: 'agents-md-mandatory-project-only-fail',
+      expected: 1,
+      file: 'AGENTS.md',
+      expectedFailure: 'AGENTS.md managed region missing',
+      contents:
+        '<!-- ADK-MANAGED:BEGIN -->\n# Agent instructions\n\nKit pointer without the required phrases.\n<!-- ADK-MANAGED:END -->\n\n<!-- ADK-PROJECT:BEGIN -->\nRead `ai/README.md`, `ai/core/lifecycle.md`, and use **Single-agent fallback**.\n<!-- ADK-PROJECT:END -->\n',
+    },
+    {
+      name: 'agents-md-mandatory-split-fail',
+      expected: 1,
+      file: 'AGENTS.md',
+      expectedFailure: 'AGENTS.md managed region missing',
+      contents:
+        '<!-- ADK-MANAGED:BEGIN -->\n# Agent instructions\n\nRead `ai/README.md` before edits.\n<!-- ADK-MANAGED:END -->\n\n<!-- ADK-PROJECT:BEGIN -->\nAlso read `ai/core/lifecycle.md` and use **Single-agent fallback**.\n<!-- ADK-PROJECT:END -->\n',
+    },
+    {
+      name: 'agents-md-mandatory-missing-one-fail',
+      expected: 1,
+      file: 'AGENTS.md',
+      expectedFailure: 'AGENTS.md managed region missing Single-agent fallback',
+      replace: [
+        'use **Single-agent fallback** and say so.',
+        'continue without naming the fallback phrase.',
+      ],
+    },
+    {
+      name: 'agents-md-mandatory-similar-wrong-fail',
+      expected: 1,
+      file: 'AGENTS.md',
+      expectedFailure: 'AGENTS.md managed region missing Single-agent fallback',
+      replace: ['**Single-agent fallback**', '**Single agent fallback**'],
+    },
+    ...(() => {
+      const template = fs.readFileSync(path.join(root, 'AGENTS.md'));
+      const overhead = agentsPolicyLength(composeAgentsFile(template, Buffer.from('')));
+      const lfPad = 'x'.repeat(AGENTS_MAX_LENGTH - overhead);
+      const atMaxLf = composeAgentsFile(template, Buffer.from(lfPad));
+      const atMaxCrlf = composeAgentsFile(
+        template,
+        Buffer.from('\r\n' + 'x'.repeat(AGENTS_MAX_LENGTH - overhead - 1))
+      );
+      const overMax = composeAgentsFile(template, Buffer.from(lfPad + 'y'));
+      if (agentsPolicyLength(atMaxLf) !== AGENTS_MAX_LENGTH) {
+        throw new Error('self-test LF at-max fixture length mismatch');
+      }
+      if (agentsPolicyLength(atMaxCrlf) !== AGENTS_MAX_LENGTH) {
+        throw new Error('self-test CRLF at-max fixture length mismatch');
+      }
+      if (atMaxCrlf.toString('utf8').length <= AGENTS_MAX_LENGTH) {
+        throw new Error('self-test CRLF fixture must exceed raw length while staying within policy length');
+      }
+      if (!agentsExceedsMaxLength(overMax)) {
+        throw new Error('self-test over-max fixture must exceed policy length');
+      }
+      return [
+        {
+          name: 'agents-md-policy-length-lf-at-max-pass',
+          expected: 0,
+          file: 'AGENTS.md',
+          contents: atMaxLf,
+        },
+        {
+          name: 'agents-md-policy-length-crlf-at-max-pass',
+          expected: 0,
+          file: 'AGENTS.md',
+          contents: atMaxCrlf,
+        },
+        {
+          name: 'agents-md-policy-length-over-max-fail',
+          expected: 1,
+          file: 'AGENTS.md',
+          expectedFailure: 'AGENTS.md is too large for the Codex default budget',
+          contents: overMax,
+        },
+      ];
+    })(),
   ];
 
   let selfTestFailed = false;
@@ -1706,6 +1813,9 @@ if (process.argv.includes('--self-test')) {
       }
       if (testCase.file) {
         const fixtureFile = path.join(fixtureRoot, testCase.file);
+        if (testCase.contents !== undefined) {
+          fs.writeFileSync(fixtureFile, testCase.contents);
+        }
         if (testCase.replace) {
           const [search, replacement] = testCase.replace;
           const fixtureText = fs.readFileSync(fixtureFile, 'utf8');

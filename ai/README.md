@@ -32,7 +32,7 @@ Compatibility pointers, not authorities:
 | `ai/rules/project-context.md` | Pointer to the project profile |
 | `ai/rules/angular-typescript.md`, `ai/rules/ui-html.md`, `ai/rules/ui-scss.md` | Pointers to technology profiles |
 | `ai/templates/cursor/` | Shared Cursor adapter definitions. Local `.cursor/` files are generated from these and are not copied from another machine. |
-| `AGENTS.md` | Codex entry pointer |
+| `AGENTS.md` | Codex entry pointer. The managed region is the kit pointer; the project region is preserved on update |
 | `.codex/agents/*.toml` | Codex custom-agent spawn config |
 | `rules/ticket-branch.md` | Pointer kept for older references |
 

@@ -10,7 +10,7 @@ Use this contract for any coding assistant that is not Cursor, Codex, or ChatGPT
 4. Read the file-scoped rule that matches the files being changed.
 5. Read only the role files enabled by the installed profile's `workflowCapabilities`. Complete-workflow installs use Task Investigator, Implementer, Code Reviewer, Test Engineer, and the conditional UI Reviewer.
 
-Do not copy those files into a vendor prompt library. Point the tool at them. If the tool can only store one instruction file, store a pointer that names these paths and tell the operator to have the tool read them.
+Do not copy those files into a vendor prompt library. Point the tool at them. If the tool can only store one instruction file, store a pointer that names these paths and tell the operator to have the tool read them. When that pointer is root `AGENTS.md`, keep kit instructions in the managed region and put repository-specific text in the project region; see `ai/adapters/codex.md` and `ai/install/QUICKSTART.md`.
 
 ## Execute
 

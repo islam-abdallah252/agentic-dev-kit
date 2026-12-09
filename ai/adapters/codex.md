@@ -2,6 +2,8 @@
 
 Codex reads the root `AGENTS.md` before work. It does not automatically read `ai/`. `AGENTS.md` is a pointer that tells Codex to read `ai/README.md`, `ai/core/lifecycle.md`, and `ai/project/profile.json` before the first application edit.
 
+The managed region between `<!-- ADK-MANAGED:BEGIN -->` and `<!-- ADK-MANAGED:END -->` is that kit pointer. The project region between `<!-- ADK-PROJECT:BEGIN -->` and `<!-- ADK-PROJECT:END -->` holds repository-specific instructions. Updates preserve the project region verbatim and refresh the managed region only when it is still an owned kit copy. Put project instructions in the project region. Do not edit the managed region or paste `ai/rules/` into either region.
+
 Codex concatenates `AGENTS.md` files from the repo root down to the working directory and stops at `project_doc_max_bytes` (32 KiB by default). Keep `AGENTS.md` short so the pointer is not truncated. Do not paste `ai/rules/` into `AGENTS.md`.
 
 Nested `AGENTS.override.md` replaces `AGENTS.md` for that directory. Do not add an empty override; Codex still treats the file as present and then drops empty content, which can hide the root instructions for that directory.

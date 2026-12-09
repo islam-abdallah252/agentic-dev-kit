@@ -2,7 +2,7 @@
 
 A ChatGPT Project sees the Project instructions, the files uploaded to that Project, and what the operator attaches to the current chat. It does not read the consumer checkout, run Git, or execute the profile's test, lint, or build commands.
 
-Codex inside ChatGPT, and the Codex CLI, read `AGENTS.md`. That path is `ai/adapters/codex.md`. This file is the Project path. It does not add a Custom GPT, a connector, or an API client.
+Codex inside ChatGPT, and the Codex CLI, read `AGENTS.md`. That path is `ai/adapters/codex.md`, including the managed/project region ownership contract. This file is the Project path. It does not add a Custom GPT, a connector, or an API client.
 
 ## Project instructions
 

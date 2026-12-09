@@ -3,6 +3,17 @@ import crypto from 'crypto';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import {
+  AGENTS_REGION_FORMAT,
+  agentsExceedsMaxLength,
+  agentsMarkerPresent,
+  composeAgentsFile,
+  containsMandatoryPhrases,
+  containsNul,
+  OFFICIAL_UNMARKED_AGENTS_BODIES,
+  parseAgentsRegions,
+  splitOfficialAgents,
+} from '../lib/agents-md.mjs';
 
 const portablePaths = [
   'ai/CORE_VERSION',
@@ -67,7 +78,7 @@ const requiredSourceFiles = [
   'ai/rules/project-context.md', 'ai/rules/angular-typescript.md', 'ai/rules/ui-html.md', 'ai/rules/ui-scss.md',
   'ai/rules/testing-and-quality.md', 'ai/rules/jira-and-branch.md', 'ai/rules/git-and-delivery.md',
   'ai/rules/minimal-implementation.md', 'ai/discovery/discover.mjs', 'ai/discovery/generate-profile.mjs',
-  'ai/discovery/README.md', 'ai/lib/policy.mjs', 'ai/lib/task-input.mjs', 'ai/profiles/README.md',
+  'ai/discovery/README.md', 'ai/lib/policy.mjs', 'ai/lib/task-input.mjs', 'ai/lib/agents-md.mjs', 'ai/profiles/README.md',
   'ai/profiles/angular-typescript.md', 'ai/profiles/angular-html.md', 'ai/profiles/angular-scss.md',
   'ai/profiles/node.md', 'ai/profiles/python.md', 'AGENTS.md', 'rules/ticket-branch.md',
   '.codex/agents/task-investigator.toml',
@@ -166,23 +177,118 @@ function readJson(absolute) {
   return JSON.parse(fs.readFileSync(absolute, 'utf8'));
 }
 
-function readOwnership(sourceRoot, targetRoot, previousVersion) {
+function readInstallState(sourceRoot, targetRoot, previousVersion) {
+  const empty = { files: {}, agentsMd: null };
   const statePath = path.join(targetRoot, stateRelative);
   if (fs.existsSync(statePath)) {
     try {
       const state = readJson(statePath);
-      if (state && state.files && typeof state.files === 'object') return state.files;
+      if (state && state.files && typeof state.files === 'object') {
+        return { files: state.files, agentsMd: regionReceiptFromState(state.agentsMd) };
+      }
     } catch {
-      return {};
+      return empty;
     }
   }
   const legacyPath = path.join(sourceRoot, 'ai', 'install', 'legacy-baselines.json');
-  if (!fs.existsSync(legacyPath) || !previousVersion) return {};
+  if (!fs.existsSync(legacyPath) || !previousVersion) return empty;
   try {
-    return readJson(legacyPath)?.versions?.[previousVersion]?.files ?? {};
+    return { files: readJson(legacyPath)?.versions?.[previousVersion]?.files ?? {}, agentsMd: null };
   } catch {
-    return {};
+    return empty;
   }
+}
+
+function regionReceiptFromState(value) {
+  if (!value || value.format !== AGENTS_REGION_FORMAT) return null;
+  if (typeof value.managedHash !== 'string' || typeof value.projectHash !== 'string') return null;
+  return {
+    managedHash: value.managedHash,
+    projectHash: value.projectHash,
+    format: AGENTS_REGION_FORMAT,
+  };
+}
+
+function officialAgentHashes(sourceRoot) {
+  const hashes = new Set(OFFICIAL_UNMARKED_AGENTS_BODIES.map((body) => sha256(body)));
+  try {
+    const baselines = readJson(path.join(sourceRoot, 'ai', 'install', 'legacy-baselines.json'));
+    for (const version of Object.values(baselines?.versions ?? {})) {
+      const accepted = version?.files?.['AGENTS.md'];
+      const listed = Array.isArray(accepted) ? accepted : accepted ? [accepted] : [];
+      for (const hash of listed) if (typeof hash === 'string') hashes.add(hash);
+    }
+  } catch {
+    return hashes;
+  }
+  return hashes;
+}
+
+function regionReceipt(managed, project) {
+  return {
+    managedHash: sha256(managed),
+    projectHash: sha256(project),
+    format: AGENTS_REGION_FORMAT,
+  };
+}
+
+function managedRegionOwned(managed, current, kitManaged, ownership, agentsReceipt) {
+  const managedHash = sha256(managed);
+  if (managedHash === sha256(kitManaged)) return true;
+  if (agentsReceipt && agentsReceipt.managedHash === managedHash) return true;
+  if (OFFICIAL_UNMARKED_AGENTS_BODIES.some((body) => body.equals(managed))) return true;
+  return hashIsOwned(ownership, 'AGENTS.md', current);
+}
+
+function officialUnmarkedAgents(current, officialHashes) {
+  if (OFFICIAL_UNMARKED_AGENTS_BODIES.some((body) => body.equals(current))) return true;
+  return officialHashes.has(sha256(current));
+}
+
+function planAgentsMd({ current, incoming, update, ownership, agentsReceipt, officialHashes }) {
+  const template = parseAgentsRegions(incoming);
+  if (!template) return { error: 'kit AGENTS.md region markers are invalid' };
+  const preserve = (regions) => ({ conflict: false, diskBytes: current, regions: regions ?? null });
+  const rewrite = (contents, regions) => {
+    if (agentsExceedsMaxLength(contents)) return { conflict: true };
+    if (contents.equals(current)) return preserve(regions);
+    return { conflict: false, diskBytes: contents, contents, regions };
+  };
+
+  if (current.equals(incoming)) return preserve(regionReceipt(template.managed, template.project));
+
+  if (agentsMarkerPresent(current)) {
+    const parsed = parseAgentsRegions(current);
+    if (!parsed) return { conflict: true };
+    if (!managedRegionOwned(parsed.managed, current, template.managed, ownership, agentsReceipt)) {
+      return { conflict: true };
+    }
+    if (!update) return preserve(regionReceipt(parsed.managed, parsed.project));
+    return rewrite(composeAgentsFile(incoming, parsed.project), regionReceipt(template.managed, parsed.project));
+  }
+
+  if (officialUnmarkedAgents(current, officialHashes)) {
+    if (!update) return preserve(null);
+    return rewrite(incoming, regionReceipt(template.managed, template.project));
+  }
+
+  const split = splitOfficialAgents(current);
+  if (split) {
+    const roundTrip = Buffer.concat([split.prefix, split.official, split.suffix]);
+    if (!roundTrip.equals(current)) return { conflict: true };
+    const project = Buffer.concat([split.prefix, split.suffix]);
+    // Unmarked on disk: never invent a regions-v1 receipt until markers are written.
+    if (!update) return preserve(null);
+    return rewrite(composeAgentsFile(incoming, project), regionReceipt(template.managed, project));
+  }
+
+  if (!containsNul(current) && !agentsExceedsMaxLength(current) && containsMandatoryPhrases(current)) {
+    // Unmarked customized file stays unmarked without --update; omit agentsMd receipt.
+    if (!update) return preserve(null);
+    return rewrite(composeAgentsFile(incoming, current), regionReceipt(template.managed, current));
+  }
+
+  return { conflict: true };
 }
 
 function installedVersion(existingProfile, targetRoot) {
@@ -441,12 +547,15 @@ export function install({ sourceRoot, targetRoot, update = false, failAfterApply
     catch (error) { errors.push({ path: 'ai/project/profile.json', message: 'invalid profile: ' + String(error.message ?? error) }); }
   }
   const previousInstalledVersion = installedVersion(existingProfile, targetRoot);
-  const ownership = readOwnership(sourceRoot, targetRoot, previousInstalledVersion);
+  const installState = readInstallState(sourceRoot, targetRoot, previousInstalledVersion);
+  const ownership = installState.files;
+  const officialHashes = officialAgentHashes(sourceRoot);
   const conflicts = [];
   const added = [];
   const updated = [];
   const preserved = [];
   const changes = [];
+  let agentsOutcome = null;
 
   for (const [relative, contents] of incoming) {
     const target = path.join(targetRoot, relative);
@@ -458,6 +567,11 @@ export function install({ sourceRoot, targetRoot, update = false, failAfterApply
       }
       added.push(relative);
       changes.push({ path: relative, contents });
+      if (relative === 'AGENTS.md') {
+        const parsed = parseAgentsRegions(contents);
+        if (!parsed) errors.push({ path: 'AGENTS.md', message: 'kit AGENTS.md region markers are invalid' });
+        else agentsOutcome = { conflict: false, diskBytes: contents, regions: regionReceipt(parsed.managed, parsed.project) };
+      }
       continue;
     }
     let current;
@@ -466,6 +580,32 @@ export function install({ sourceRoot, targetRoot, update = false, failAfterApply
       current = fs.readFileSync(target);
     } catch (error) {
       errors.push({ path: relative, message: String(error.message ?? error) });
+      continue;
+    }
+    if (relative === 'AGENTS.md') {
+      agentsOutcome = planAgentsMd({
+        current,
+        incoming: contents,
+        update,
+        ownership,
+        agentsReceipt: installState.agentsMd,
+        officialHashes,
+      });
+      if (agentsOutcome.error) {
+        errors.push({ path: 'AGENTS.md', message: agentsOutcome.error });
+        continue;
+      }
+      if (agentsOutcome.conflict) {
+        conflicts.push(relative);
+        preserved.push(relative);
+        continue;
+      }
+      if (agentsOutcome.contents && !agentsOutcome.contents.equals(current)) {
+        updated.push(relative);
+        changes.push({ path: relative, contents: agentsOutcome.contents });
+      } else {
+        preserved.push(relative);
+      }
       continue;
     }
     if (current.equals(contents)) {
@@ -508,8 +648,17 @@ export function install({ sourceRoot, targetRoot, update = false, failAfterApply
   }
 
   const ownedFiles = {};
-  for (const [relative, contents] of incoming) ownedFiles[relative] = sha256(contents);
+  for (const [relative, contents] of incoming) {
+    if (relative === 'AGENTS.md' && agentsOutcome && !agentsOutcome.conflict && !agentsOutcome.error && agentsOutcome.diskBytes) {
+      ownedFiles[relative] = sha256(agentsOutcome.diskBytes);
+    } else {
+      ownedFiles[relative] = sha256(contents);
+    }
+  }
   const state = { installedVersion: version, workflowCapabilities: [...workflowCapabilities], files: ownedFiles };
+  if (agentsOutcome && !agentsOutcome.conflict && !agentsOutcome.error && agentsOutcome.regions) {
+    state.agentsMd = agentsOutcome.regions;
+  }
   changes.push({ path: stateRelative, contents: JSON.stringify(state, null, 2) + '\n', order: 1 });
   changes.sort((left, right) => (left.order ?? 0) - (right.order ?? 0));
 
