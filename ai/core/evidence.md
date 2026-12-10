@@ -11,3 +11,13 @@ Status words and the final-status gate are defined in `ai/core/lifecycle.md` und
 - Implementer smoke output is never authoritative post-review verification. The Test Engineer must still execute every applicable profile check.
 
 `NOT RUN` and `BLOCKED` are never `PASSED`. The effect of those results on the final status is defined in `ai/core/lifecycle.md`.
+
+## Evidence scope
+
+Distinguish documentation inspection, static/source verification, automated test execution, and runtime/integration verification. Record what each evidence item establishes and its limits. These categories may overlap; identify the environment and exercised boundaries for runtime or integration claims.
+
+Documentation and source inspection do not prove runtime behavior. Static checks and mocked tests do not prove an unexercised integration. Documentation checks never replace mandatory applicable profile checks.
+
+Report manual inspections as findings with file/section references and an explicit outcome, separately from command-check statuses. Do not invent a command or exit code for a manual inspection. Executed checks retain the existing command, exit-code, output, and status requirements.
+
+Static instruction validation verifies instruction contracts only; it does not prove actual agent behavior.

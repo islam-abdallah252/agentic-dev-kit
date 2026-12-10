@@ -481,6 +481,77 @@ if (/Run the relevant tests and checks\.?/.test(minimalImplementation)) {
 }
 
 const evidenceDoc = read('ai/core/evidence.md');
+// These checks validate written contracts, not actual agent behavior.
+const documentationContracts = [
+  ['ai/core/lifecycle.md', workflow, [
+    'Identify the owning module, affected callers, and relevant existing README, architecture, API, and module documentation.',
+    'Read the relevant sections before implementation and compare documented behavior with source evidence.',
+    'Documentation discovery does not override project profile authority.',
+    'Missing documentation alone does not block work when requirements are clear; material ambiguity about intended behavior uses the existing blocker rule.',
+    'Use the existing investigation stage when enabled, or shared intake and Implementer preparation in legacy mode.',
+  ]],
+  ['ai/agents/implementer.md', implementerRole, [
+    'Confirm the owning module and affected callers.',
+    'Read the relevant README, architecture, API, and module documentation identified during intake and locate any additional relevant documentation.',
+    'Compare documented behavior with the affected source.',
+    'Source inspection establishes current implementation, not automatically the intended contract.',
+    'Do not invent an undocumented contract; apply the existing blocker rule when intended behavior is materially unclear.',
+    'Update existing affected documentation when the task changes documented behavior, API contracts, examples, or architecture.',
+    'Report missing documentation and contradictions; create new documentation only when needed to satisfy the task.',
+    'Documentation consulted, documentation updated or why no update was needed, and unresolved documentation gaps or contradictions, with paths',
+  ]],
+  ['ai/agents/code-reviewer.md', reviewerText, [
+    'Independently compare the implementation with relevant documentation, including examples, API descriptions, and architecture notes.',
+    'Identify missing updates and report documentation drift as a distinct finding even when no code defect exists.',
+    'task-caused or task-required documentation defects are B; unrelated existing drift is E unless it creates a material task blocker.',
+    'Remain read-only.',
+  ]],
+  ['ai/agents/test-engineer.md', testEngineer, [
+    'Inspect relevant documentation for consistency with the reviewed change and report documentation findings separately from executed checks.',
+    'Apply the evidence categories and limits in `ai/core/evidence.md`.',
+    'Identify runtime or integration acceptance criteria that remain unverified.',
+    'Do not infer runtime success from documentation, source inspection, or an unexecuted example.',
+  ]],
+  ['ai/core/evidence.md', evidenceDoc, [
+    'Distinguish documentation inspection, static/source verification, automated test execution, and runtime/integration verification.',
+    'Record what each evidence item establishes and its limits.',
+    'identify the environment and exercised boundaries for runtime or integration claims.',
+    'Documentation and source inspection do not prove runtime behavior.',
+    'Static checks and mocked tests do not prove an unexercised integration.',
+    'Documentation checks never replace mandatory applicable profile checks.',
+    'Report manual inspections as findings with file/section references and an explicit outcome, separately from command-check statuses.',
+    'Do not invent a command or exit code for a manual inspection.',
+    'Static instruction validation verifies instruction contracts only; it does not prove actual agent behavior.',
+  ]],
+  ['ai/core/handoff-contract.md', handoff, [
+    'Use the existing report sections to carry documentation paths, relevant claims and source references, updates made or unnecessary, and unresolved contradictions.',
+    'The Investigation Report records discovery; the Implementation Report records reconciliation and updates; the Review Report records independent drift findings; the Test Report distinguishes manual documentation findings from executed verification evidence.',
+    'Pass report paths rather than copying documentation into prompts.',
+  ]],
+];
+for (const [file, text, phrases] of documentationContracts) {
+  for (const phrase of phrases) {
+    if (!text.includes(phrase)) fail(file + ' missing documentation contract: ' + phrase);
+  }
+  rejectAffirmativeClauses(text, file, [
+    [
+      /\b(?:documentation|documentation inspection|source inspection|static checks|mocked tests)\s+(?:(?:may|can)\s+)?(?:prove|proves|establish|establishes)\s+runtime (?:behavior|success)/i,
+      'accepts documentation or static evidence as runtime proof',
+    ],
+    [
+      /\b(?:report|present|count)\s+manual inspections?\s+as\s+(?:an?\s+)?executed (?:command|check)/i,
+      'presents manual inspection as an executed command check',
+    ],
+    [
+      /\b(?:skip|omit)\s+(?:relevant\s+)?documentation (?:discovery|review|updates|inspection)/i,
+      'permits skipping documentation responsibilities',
+    ],
+    [
+      /\bdocumentation (?:discovery|checks)\s+(?:(?:may|can)\s+)?(?:override|replace)\s+(?:project profile authority|mandatory applicable profile checks)/i,
+      'lets documentation override profile authority or checks',
+    ],
+  ]);
+}
 for (const phrase of [
   'Status vocabulary',
   'Implementer smoke output is never authoritative post-review verification',
@@ -1102,6 +1173,39 @@ if (process.argv.includes('--self-test')) {
     },
   ];
   const cases = [
+    ...documentationContracts.flatMap(([file, , phrases]) => phrases.map((phrase, index) => ({
+      name: 'documentation-contract-missing-' + path.basename(file, '.md') + '-' + (index + 1),
+      file,
+      replace: [phrase, ''],
+      expected: 1,
+      expectedFailure: 'missing documentation contract: ' + phrase,
+    }))),
+    {
+      name: 'documentation-first-valid-contracts',
+      expected: 0,
+    },
+    {
+      name: 'documentation-negative-policy-strengthening',
+      file: 'ai/core/evidence.md',
+      append: '\nDo not report manual inspections as an executed command check. Never skip documentation inspection. Documentation cannot prove runtime behavior.\n',
+      expected: 0,
+    },
+    ...[
+      ['evidence-runtime-proof', 'ai/core/evidence.md', 'Documentation can prove runtime behavior.', 'accepts documentation or static evidence as runtime proof'],
+      ['implementer-runtime-proof', 'ai/agents/implementer.md', 'Source inspection proves runtime success.', 'accepts documentation or static evidence as runtime proof'],
+      ['test-engineer-runtime-proof', 'ai/agents/test-engineer.md', 'Documentation inspection may establish runtime success.', 'accepts documentation or static evidence as runtime proof'],
+      ['manual-command-proof', 'ai/core/evidence.md', 'Report manual inspections as an executed command check.', 'presents manual inspection as an executed command check'],
+      ['reviewer-skips-documentation', 'ai/agents/code-reviewer.md', 'The Reviewer may skip documentation review.', 'permits skipping documentation responsibilities'],
+      ['implementer-skips-updates', 'ai/agents/implementer.md', 'The Implementer may omit documentation updates.', 'permits skipping documentation responsibilities'],
+      ['evidence-replaces-checks', 'ai/core/evidence.md', 'Documentation checks can replace mandatory applicable profile checks.', 'lets documentation override profile authority or checks'],
+      ['discovery-overrides-profile', 'ai/core/lifecycle.md', 'Documentation discovery may override project profile authority.', 'lets documentation override profile authority or checks'],
+    ].map(([name, file, append, expectedFailure]) => ({
+      name: 'documentation-contradiction-' + name,
+      file,
+      append: '\n' + append + '\n',
+      expected: 1,
+      expectedFailure,
+    })),
     {
       name: 'valid-baseline-and-applicability-contracts',
       expected: 0,

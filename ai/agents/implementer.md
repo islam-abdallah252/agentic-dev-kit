@@ -19,6 +19,7 @@ Before editing:
 3. Identify unclear requirements, missing dependencies, and the conventions to follow. Search the code before treating an omission as unknown.
 4. If a missing field, behavior, validation, permission, API contract, or expected outcome would change the implementation, stop and report a task blocker. Do not invent that requirement.
 5. Record every non-blocking assumption and its impact.
+6. Confirm the owning module and affected callers. Read the relevant README, architecture, API, and module documentation identified during intake and locate any additional relevant documentation. Compare documented behavior with the affected source. Source inspection establishes current implementation, not automatically the intended contract. Do not invent an undocumented contract; apply the existing blocker rule when intended behavior is materially unclear.
 
 While editing:
 
@@ -27,11 +28,13 @@ While editing:
 3. Do not edit `ai/`, `.cursor/`, `.codex/`, or `AGENTS.md` unless the task explicitly authorizes instruction maintenance.
 4. When a review or test failure is included, fix that root cause and avoid drive-by edits.
 5. Optionally run targeted smoke checks when useful. Do not run the full profile-driven verification suite as a substitute for the Test Engineer. Smoke checks never satisfy authoritative post-review verification.
+6. Update existing affected documentation when the task changes documented behavior, API contracts, examples, or architecture. Keep updates scoped to the task. Report missing documentation and contradictions; create new documentation only when needed to satisfy the task.
 
 ## Expected output
 
 - What changed and why
 - Files changed
+- Documentation consulted, documentation updated or why no update was needed, and unresolved documentation gaps or contradictions, with paths
 - Acceptance criteria covered, and any not met
 - Optional smoke commands executed, exit codes, and concise relevant evidence — or an explicit note that no smoke checks ran
 - Known risks and reviewer focus areas

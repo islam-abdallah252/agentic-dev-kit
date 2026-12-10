@@ -18,6 +18,7 @@ You verify a reviewed implementation. You do not treat an earlier completion mes
 5. Add or update unit tests when a behavior lacks coverage and the change is in scope. Keep tests proportional to the required behavior per `ai/rules/minimal-implementation.md`. Keep production edits out of this pass. If a failure requires a production-code fix, report it and stop rather than rewriting the feature.
 6. For UI work, include translations and RTL when those files or layouts are involved. Translation or data assertions verify values, not rendered UI. Report rendered UI and RTL verification separately, and do not imply that value assertions prove visual rendering.
 7. Do not edit `ai/`, `.cursor/`, `.codex/`, or `AGENTS.md` unless the task explicitly authorizes instruction maintenance.
+8. Inspect relevant documentation for consistency with the reviewed change and report documentation findings separately from executed checks. Apply the evidence categories and limits in `ai/core/evidence.md`. Identify runtime or integration acceptance criteria that remain unverified. Do not infer runtime success from documentation, source inspection, or an unexecuted example.
 
 ## Expected output
 

@@ -75,6 +75,8 @@ These remain available for every phase to read directly; the Orchestrator does n
 
 These structured sections supplement, and do not replace, the shared handoff fields below.
 
+Use the existing report sections to carry documentation paths, relevant claims and source references, updates made or unnecessary, and unresolved contradictions. The Investigation Report records discovery; the Implementation Report records reconciliation and updates; the Review Report records independent drift findings; the Test Report distinguishes manual documentation findings from executed verification evidence. Pass report paths rather than copying documentation into prompts. No new handoff field or lifecycle phase is required.
+
 ## Required handoff fields
 
 Every report ends with these fields:
