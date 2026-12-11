@@ -77,6 +77,8 @@ These structured sections supplement, and do not replace, the shared handoff fie
 
 Use the existing report sections to carry documentation paths, relevant claims and source references, updates made or unnecessary, and unresolved contradictions. The Investigation Report records discovery; the Implementation Report records reconciliation and updates; the Review Report records independent drift findings; the Test Report distinguishes manual documentation findings from executed verification evidence. Pass report paths rather than copying documentation into prompts. No new handoff field or lifecycle phase is required.
 
+Use existing risks, findings, verification, and unresolved-issues sections for affected security boundaries, intended security changes, required checks, and verification limits. Apply the Security responsibilities in `ai/core/lifecycle.md` and safe evidence reporting in `ai/core/evidence.md` before persisting or forwarding artifacts. No new mandatory report field or lifecycle stage is required.
+
 ## Required handoff fields
 
 Every report ends with these fields:
