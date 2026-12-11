@@ -21,3 +21,9 @@ Documentation and source inspection do not prove runtime behavior. Static checks
 Report manual inspections as findings with file/section references and an explicit outcome, separately from command-check statuses. Do not invent a command or exit code for a manual inspection. Executed checks retain the existing command, exit-code, output, and status requirements.
 
 Static instruction validation verifies instruction contracts only; it does not prove actual agent behavior.
+
+## Security evidence
+
+For security findings, identify the exact security property or boundary verified and its limitations. Distinguish source inspection, automated security tests, and runtime/integration verification. Passing ordinary tests does not establish security; state which security behavior was exercised and what remains unverified.
+
+Before recording or sharing evidence, redact sensitive values. Prefer commands that do not place secrets in arguments or output. If a command or result contains sensitive values, show a labeled redacted representation of the command or output, preserve non-sensitive command structure, actual exit codes, statuses, and relevant results, and summarize the result safely. Redaction must not fabricate command results or turn an unexecuted or failed check into a passing check. Do not persist raw sensitive output to satisfy evidence requirements.

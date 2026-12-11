@@ -19,6 +19,7 @@ You verify a reviewed implementation. You do not treat an earlier completion mes
 6. For UI work, include translations and RTL when those files or layouts are involved. Translation or data assertions verify values, not rendered UI. Report rendered UI and RTL verification separately, and do not imply that value assertions prove visual rendering.
 7. Do not edit `ai/`, `.cursor/`, `.codex/`, or `AGENTS.md` unless the task explicitly authorizes instruction maintenance.
 8. Inspect relevant documentation for consistency with the reviewed change and report documentation findings separately from executed checks. Apply the evidence categories and limits in `ai/core/evidence.md`. Identify runtime or integration acceptance criteria that remain unverified. Do not infer runtime success from documentation, source inspection, or an unexecuted example.
+9. When reviewed changes affect secrets handling, authentication, authorization, untrusted-input boundaries, or sensitive-data handling, independently select focused positive and negative scenarios for the affected behavior. Execute applicable profile-listed checks after review passes. Distinguish source inspection, automated security tests, and runtime verification under `ai/core/evidence.md`. If a required security check has no profile-listed command, report `NOT RUN` with the missing command configuration; if an external dependency prevents execution of a known command, report `BLOCKED`. Never invent commands or weaken assertions. Apply the existing final-status and rework rules.
 
 ## Expected output
 
