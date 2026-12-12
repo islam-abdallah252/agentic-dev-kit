@@ -1,6 +1,6 @@
 # Install into another repository
 
-An update is atomic: conflicts are reported before changes apply, and apply failures roll back. After success, inspect `ai/install/conflict-report.json` for the previous/new versions, added/updated/preserved files, conflicts, migration status, and manual actions. Missing `workflowCapabilities` means the project remains on its legacy workflow until a successful update.
+Bootstrap reports conflicts before applying an update and attempts rollback on apply failure. After success, inspect `ai/install/conflict-report.json` for the previous/new versions, added/updated/preserved files, conflicts, migration status, and manual actions. Missing `workflowCapabilities` means the project remains on its legacy workflow until a successful update.
 
 From a repository that already contains this system:
 
@@ -48,7 +48,9 @@ Bootstrap plans the copy before it writes managed files. Exit code 3 means at le
 
 `ai/install/managed-state.json` stores the full-file SHA-256 of the `AGENTS.md` left on disk after a successful run. It stores `agentsMd: { managedHash, projectHash, format: "regions-v1" }` only when the on-disk file is parseable as regions-v1. A preserved unmarked customized or official file keeps the full-file hash and omits `agentsMd` until a later `--update` writes marked regions. The next `--update` conflicts if the managed hash drifts and does not conflict if only the project hash drifts. A case that keeps the whole current file as the project region records the composed file, not the kit stub alone.
 
-Exit code 4 means preflight, apply, rollback, or recovery failed. Apply writes `ai/install/update-journal.json` and file backups before replacing anything. A caught failure rolls the transaction back and restores the previous `AGENTS.md` if that file was written. The next run recovers an interrupted journal before it plans another migration. Version and workflow capabilities change only after the atomic apply succeeds. If rollback fails, restore the files named by `recoveryPath` and `backupPath` in `ai/install/conflict-report.json`, then retry. Matching files are skipped. Nothing is deleted.
+Exit code 4 means preflight, apply, rollback, or recovery failed. Apply writes `ai/install/update-journal.json` and file backups before replacing anything. Ordinary updates leave obsolete files alone. Rollback on failure or interrupted recovery on the next run may remove transaction-created files that still match installer contents.
+
+If ownership is uncertain or a required backup is missing, recovery stops and retains the journal and available temporary backups. Pause use of the workflow. Save subsequent local edits, journal and backups separately. Inspect `ai/install/conflict-report.json` and follow **Interrupted updates** in `ai/install/README.md` to reconcile affected paths before retrying.
 
 ## Updates
 
@@ -66,7 +68,7 @@ or, from a local clone:
 node ai/install/bootstrap.mjs --target /path/to/your-app --update
 ```
 
-`--target` is required. `--update` replaces verified-unmodified managed files, refreshes an owned `AGENTS.md` managed region while preserving the project region, and copies missing files. Modified instructions or adapters other than that project region stay conflicts. Extra target files and the consumer `package.json` are never modified. Version and workflow capabilities activate only after an atomic successful migration. Exit 3 applies no planned changes. Exit 4 preserves or restores the previous configuration. Follow the migration report's manual actions and retry.
+`--target` is required. `--update` replaces verified-unmodified managed files, refreshes an owned `AGENTS.md` managed region while preserving the project region, and copies missing files. Modified instructions or adapters other than that project region stay conflicts. Extra target files and the consumer `package.json` are never modified. Version and workflow capabilities activate last. Exit 3 applies no planned changes. For exit 4, inspect the migration report and follow its manual actions before retrying.
 
 Commit approval, push approval, and profile edits stay manual. Bootstrap does not commit.
 

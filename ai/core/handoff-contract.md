@@ -102,8 +102,12 @@ Every report ends with these fields:
 2. Validate that every required input artifact exists, is readable, names the expected task, and contains a status and evidence. Missing or invalid input is `BLOCKED`.
 3. Write every output to the task artifact directory and preserve earlier revisions.
 4. Update `task-state.md` after writing the stage report. Never mark a stage `PASS` unless its report and evidence exist.
-5. A handoff may name only the next stage allowed by `ai/core/verification-gates.md`.
+5. Route each handoff to the next role allowed by `ai/core/lifecycle.md`. Apply `ai/core/verification-gates.md` only when both `handoff-v1` and `verification-gates-v1` are enabled.
 6. `FAIL` and `BLOCKED` never authorize progression.
+
+### Interrupted or incomplete execution
+
+Before retrying, compare the working tree, `task-state.md`, and actual report revisions. Distinguish completed work from partial changes and preserve both along with valid evidence. Never infer `PASS` from partial output or reuse evidence invalidated by subsequent changes. Respect unresolved blockers and resume at the earliest affected incomplete responsibility once its inputs are available.
 
 ### Read-only role persistence
 

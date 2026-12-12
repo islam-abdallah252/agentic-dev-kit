@@ -14,8 +14,8 @@ Do not copy those files into a vendor prompt library. Point the tool at them. If
 
 ## Execute
 
-- If the tool can start separate agents, map them to the three role names and run the lifecycle order. Pass the story or ticket, acceptance criteria, branch, paths, and prior verdict. Wait for evidence.
-- If it cannot, run **Single-agent fallback** and disclose that.
+- If the tool can start separate agents, delegate every applicable agent role in lifecycle order. Follow the active workflow’s evidence and handoff rules, including minimum inline context and artifact paths when `handoff-v1` is enabled.
+- If it cannot, disclose **Single-agent fallback** and perform the same applicable responsibilities as labeled sequential steps in lifecycle order, preserving required evidence and handoffs.
 - Record the execution mode in the final report.
 
 ## Evidence

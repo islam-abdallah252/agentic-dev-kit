@@ -869,6 +869,33 @@ for (const phrase of ['git checkout dev', 'git pull origin dev', 'fix/vdx-<numbe
 }
 
 const gitDelivery = read('ai/rules/git-and-delivery.md');
+
+const routingContracts = [
+  ['ai/core/lifecycle.md', 'artifact-backed reports without requiring complete verification gates'],
+  ['ai/core/lifecycle.md', 'perform every applicable role and verification responsibility in lifecycle order as labeled sequential steps'],
+  ['ai/adapters/generic.md', 'delegate every applicable agent role in lifecycle order'],
+  ['ai/adapters/generic.md', 'preserving required evidence and handoffs'],
+  ['ai/core/handoff-contract.md', 'Apply `ai/core/verification-gates.md` only when both `handoff-v1` and `verification-gates-v1` are enabled'],
+  ['ai/core/handoff-contract.md', 'Never infer `PASS` from partial output or reuse evidence invalidated by subsequent changes'],
+  ['ai/agents/test-engineer.md', 'rerun only the applicable affected profile checks against the resulting test files before reporting success'],
+  ['ai/rules/git-and-delivery.md', 'Commit or push approval does not authorize merging, tagging, publishing, releasing, or deploying'],
+];
+for (const [file, phrase] of routingContracts) {
+  if (!read(file).includes(phrase)) fail(file + ' missing workflow safeguard: ' + phrase);
+}
+
+// Reject the old conflicting directions even when the positive contract survives elsewhere.
+const routingContradictions = [
+  ['ai/core/handoff-contract.md', '## Rules', 'A handoff may name only the next stage allowed by `ai/core/verification-gates.md`.'],
+  ['ai/adapters/generic.md', '## Execute', 'map them to the three role names and run the lifecycle order.'],
+  ['ai/core/lifecycle.md', '## Execution modes', 'perform the same three phases in this order inside the one session.'],
+  ['ai/rules/git-and-delivery.md', '', 'Commit or push approval authorizes merging or releasing.'],
+];
+for (const [file, heading, instruction] of routingContradictions) {
+  const source = read(file);
+  const section = heading ? source.split(heading)[1]?.split('\n## ')[0] : source;
+  if (section?.includes(instruction)) fail(file + ' conflicting workflow instruction: ' + instruction);
+}
 const approvalQuestion = 'Do you approve these commit groups and messages?';
 const approvalBeforeStaging = 'Wait for explicit approval before staging or committing.';
 const groupSpecificApproval = 'Approval is group-specific and non-transferable';
@@ -1299,6 +1326,15 @@ if (process.argv.includes('--self-test')) {
     },
   ];
   const cases = [
+    ...routingContracts.map(([file, phrase], index) => ({
+      name: 'missing-workflow-safeguard-' + index, file, replace: [phrase, ''],
+      expected: 1, expectedFailure: 'missing workflow safeguard: ' + phrase,
+    })),
+    ...routingContradictions.map(([file, heading, instruction], index) => ({
+      name: 'conflicting-workflow-instruction-' + index, file,
+      ...(heading ? { replace: [heading, heading + '\n' + instruction] } : { append: '\n' + instruction }),
+      expected: 1, expectedFailure: 'conflicting workflow instruction: ' + instruction,
+    })),
     ...designQaContracts.flatMap(([file, , phrases]) => phrases.map((phrase, index) => ({
       name: 'design-qa-contract-missing-' + path.basename(file, '.md') + '-' + (index + 1),
       file,

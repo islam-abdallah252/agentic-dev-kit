@@ -6,7 +6,7 @@ Read `ai/project/profile.json` before the first application edit. Apply a file u
 
 Gap analysis is an additional quality-control step. It does not replace implementation, review, or testing, and it does not widen the task to unrelated debt.
 
-How a tool launches the three roles is defined in `ai/adapters/`. The role behavior is defined in `ai/agents/`.
+How a tool launches the active roles is defined in `ai/adapters/`. The role behavior is defined in `ai/agents/`.
 
 ## Security responsibilities
 
@@ -24,10 +24,10 @@ These responsibilities apply to all tasks, including read-only work. The develop
 Read `workflowCapabilities` from `ai/project/profile.json` before selecting a workflow:
 
 - missing or empty: **legacy installation**. Use only the lifecycle and roles that are present in that installed project. Missing new files, agents, contracts, or gates must not fail the legacy workflow. Follow **Legacy installation sequence** below for role order.
-- `handoff-v1` only: **handoff installation**. Use `ai/core/handoff-contract.md` and artifact-backed reports, but do not assume the complete gate sequence.
+- `handoff-v1` only: **handoff installation**. Use `ai/core/handoff-contract.md` and artifact-backed reports without requiring complete verification gates. Follow Task Investigator → Implementer → Code Reviewer → Test Engineer → UI Reviewer (UI tasks only) → parent delivery. Validate each role’s required inputs, including the passing investigation report before implementation.
 - both `handoff-v1` and `verification-gates-v1`: **complete verification workflow**. Use **Complete verification workflow** below and `ai/core/verification-gates.md`.
 
-The installer enables capabilities only as the final step of a successful fresh install or atomic update. Do not infer capabilities from a newer global kit, adapter, conversation, or a file that happens to exist. Existing projects that have not updated keep working with their installed instructions.
+The installer enables capabilities only as the final step of a successful fresh install or update. Do not infer capabilities from a newer global kit, adapter, conversation, or a file that happens to exist. Existing projects that have not updated keep working with their installed instructions.
 
 ## Status vocabulary
 
@@ -103,11 +103,11 @@ Do not silently migrate a legacy installation to the complete gate sequence. Mis
 
 ## Execution modes
 
-When the tool can launch separate agents, delegate each of implementation, review, and testing, wait for it to finish, and check the evidence before the next stage. When `handoff-v1` is enabled, pass only the Context Handoff Contract minimum fields from `ai/core/handoff-contract.md`, plus the required artifact paths; do not paste full prior reports into the prompt. When `handoff-v1` is not enabled, pass the ticket text, acceptance criteria, branch name, relevant paths, assumptions, and the prior verdict. Independent review and testing requirements remain unchanged either way. A subagent does not see the parent conversation.
+When the tool can launch separate agents, delegate each applicable agent role in active lifecycle order. Wait for each result and check the required evidence before advancing. The parent retains final verification and delivery. When `handoff-v1` is enabled, pass only the Context Handoff Contract minimum fields from `ai/core/handoff-contract.md`, plus the required artifact paths; do not paste full prior reports into the prompt. When `handoff-v1` is not enabled, pass the ticket text, acceptance criteria, branch name, relevant paths, assumptions, and the prior verdict. Independent review and testing requirements remain unchanged either way. A subagent does not see the parent conversation.
 
 Distinguish the instruction to launch an independent agent from runtime evidence that the launch occurred and from the result the agent returned. Never claim that an independent agent was launched or returned a result without actual launch and result evidence from the tool. Static instruction validation can reject an explicit contradictory policy, but it cannot prove that runtime delegation occurred.
 
-When the tool cannot launch separate agents, perform the same three phases in this order inside the one session. Label the report **Single-agent fallback**. Do not claim that separate agents were used. Keep review and testing as their own labeled sections, and do not let the implementation summary replace them.
+When the tool cannot launch separate agents, perform every applicable role and verification responsibility in lifecycle order as labeled sequential steps in one session. Preserve the active workflow’s evidence and handoff obligations. Label the report **Single-agent fallback**. Do not claim that separate agents were used. Keep review and testing as their own labeled sections, and do not let the implementation summary replace them.
 
 Do not run two writers on the same files at the same time. The Implementer and Test Engineer both write files, so keep them sequential. Independent read-only lookups may run in parallel. The Code Reviewer must not edit production code.
 

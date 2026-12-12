@@ -193,7 +193,14 @@ function readInstallState(sourceRoot, targetRoot, previousVersion) {
   const legacyPath = path.join(sourceRoot, 'ai', 'install', 'legacy-baselines.json');
   if (!fs.existsSync(legacyPath) || !previousVersion) return empty;
   try {
-    return { files: readJson(legacyPath)?.versions?.[previousVersion]?.files ?? {}, agentsMd: null };
+    const files = readJson(legacyPath)?.versions?.[previousVersion]?.files;
+    if (!files || typeof files !== 'object' || Array.isArray(files)) return empty;
+    // The original 2.0 upgrade omitted this then-unchanged file, identical across all five snapshots.
+    const rule = 'ai/rules/git-and-delivery.md';
+    if (['1.2.0', '1.3.0'].includes(previousVersion) && !Object.hasOwn(files, rule)) {
+      files[rule] = ['4993ddd40d519770d604f2f302d0b3a3b1c63de9fb9f8f665e382a8f7b6d2843'];
+    }
+    return { files, agentsMd: null };
   } catch {
     return empty;
   }
@@ -336,30 +343,76 @@ function resolveInside(root, relative) {
 function verifiedBackupRoot(value) {
   const resolved = path.resolve(String(value ?? ''));
   const prefix = path.resolve(os.tmpdir(), 'agentic-dev-kit-backup-');
-  if (!resolved.startsWith(prefix) || resolved === path.resolve(os.tmpdir())) {
+  if (!resolved.startsWith(prefix) || path.dirname(resolved) !== path.resolve(os.tmpdir()) ||
+      fs.lstatSync(resolved, { throwIfNoEntry: false })?.isSymbolicLink()) {
     throw new Error('invalid update backup path');
   }
   return resolved;
+}
+
+function recoveryHash(root, relative) {
+  const file = resolveInside(root, relative);
+  let current = path.resolve(root);
+  for (const part of path.relative(current, file).split(path.sep)) {
+    current = path.join(current, part);
+    const stat = fs.lstatSync(current, { throwIfNoEntry: false });
+    if (!stat) return null;
+    if (current === file ? !stat.isFile() : !stat.isDirectory()) {
+      throw new Error('unexpected recovery file type or symbolic link: ' + relative);
+    }
+  }
+  return sha256(fs.readFileSync(file));
 }
 
 function recoverInterruptedUpdate(targetRoot) {
   const journalPath = path.join(targetRoot, journalRelative);
   if (!fs.existsSync(journalPath)) return false;
   const journal = readJson(journalPath);
-  if (!Array.isArray(journal.entries)) throw new Error('invalid update journal entries');
-  const backupRoot = verifiedBackupRoot(journal.backupRoot);
-  for (const entry of [...journal.entries].reverse()) {
-    const target = resolveInside(targetRoot, entry.path);
-    if (entry.existed) {
-      const backup = resolveInside(backupRoot, entry.path);
-      fs.mkdirSync(path.dirname(target), { recursive: true });
-      fs.copyFileSync(backup, target);
-    } else {
-      fs.rmSync(target, { force: true });
-    }
+  if (![1, 2].includes(journal.version) || !Array.isArray(journal.entries) || !journal.entries.length) {
+    throw new Error('invalid update journal version or entries');
   }
-  fs.rmSync(backupRoot, { recursive: true, force: true });
+  const backupRoot = verifiedBackupRoot(journal.backupRoot);
+  const plan = [];
+  const seen = new Set();
+  try {
+    // Plan every destination before reverting any of them, including never-applied writes.
+    for (const entry of [...journal.entries].reverse()) {
+      const target = resolveInside(targetRoot, entry.path);
+      if (seen.has(target) || typeof entry.existed !== 'boolean' ||
+          (journal.version === 2 && (!/^[a-f0-9]{64}$/.test(entry.plannedHash) ||
+            (!entry.existed && entry.originalHash !== null)))) {
+        throw new Error('invalid or duplicate recovery entry: ' + entry.path);
+      }
+      seen.add(target);
+      const current = recoveryHash(targetRoot, entry.path);
+      const original = entry.existed ? recoveryHash(backupRoot, entry.path) : null;
+      if (entry.existed && (!original || (journal.version === 2 && original !== entry.originalHash))) {
+        throw new Error('missing or changed recovery backup: ' + entry.path);
+      }
+      if (current === original) continue;
+      if (journal.version === 1 || !current || current !== entry.plannedHash) {
+        throw new Error('cannot verify installer ownership of changed destination: ' + entry.path);
+      }
+      plan.push({ entry, target, original });
+    }
+    for (const { entry, target, original } of plan) {
+      if (recoveryHash(targetRoot, entry.path) !== entry.plannedHash) {
+        throw new Error('destination changed during recovery: ' + entry.path);
+      }
+      if (entry.existed) {
+        const bytes = fs.readFileSync(resolveInside(backupRoot, entry.path));
+        if (sha256(bytes) !== original) throw new Error('backup changed during recovery: ' + entry.path);
+        writeAtomic(target, bytes);
+      } else {
+        fs.rmSync(target);
+      }
+    }
+  } catch (error) {
+    error.backupPath = backupRoot;
+    throw error;
+  }
   fs.rmSync(journalPath, { force: true });
+  fs.rmSync(backupRoot, { recursive: true, force: true });
   return true;
 }
 
@@ -382,14 +435,16 @@ function applyTransaction(targetRoot, changes, { failAfterApply = null, failRoll
     for (const change of changes) {
       const target = path.join(targetRoot, change.path);
       const existed = fs.existsSync(target) && fs.statSync(target).isFile();
-      entries.push({ path: change.path, existed });
+      let originalHash = null;
       if (existed) {
         const backup = path.join(backupRoot, change.path);
         fs.mkdirSync(path.dirname(backup), { recursive: true });
         fs.copyFileSync(target, backup);
+        originalHash = sha256(fs.readFileSync(backup));
       }
+      entries.push({ path: change.path, existed, originalHash, plannedHash: sha256(change.contents) });
     }
-    writeAtomic(journalPath, JSON.stringify({ version: 1, backupRoot, entries }, null, 2) + '\n');
+    writeAtomic(journalPath, JSON.stringify({ version: 2, backupRoot, entries }, null, 2) + '\n');
     let appliedCount = 0;
     for (const change of changes) {
       writeAtomic(path.join(targetRoot, change.path), change.contents);
@@ -527,8 +582,8 @@ export function install({ sourceRoot, targetRoot, update = false, failAfterApply
     const report = {
       previousInstalledVersion: null, newInstalledVersion: null, coreVersion: null, filesAdded: [], filesUpdated: [],
       filesPreserved: [], conflicts: [], errors: [{ path: journalRelative, message: String(error.message ?? error) }],
-      migrationStatus: 'recovery-failed', manualActions: ['Restore the files named in the update journal before retrying.'],
-      rollback: false, rollbackSucceeded: false, recoveryPath: path.join(targetRoot, journalRelative), backupPath: null,
+      migrationStatus: 'recovery-failed', manualActions: ['Preserve local edits, journal and available backups. Inspect errors and reconcile affected paths with their original state before retrying.'],
+      rollback: false, rollbackSucceeded: false, recoveryPath: path.join(targetRoot, journalRelative), backupPath: error.backupPath ?? null,
       updated: [], added: [], preserved: [], obsolete: [], appliedOrder: [], recoveredInterruptedUpdate: false,
     };
     writeAtomic(path.join(targetRoot, reportRelative), JSON.stringify(report, null, 2) + '\n');
@@ -699,7 +754,7 @@ export function install({ sourceRoot, targetRoot, update = false, failAfterApply
   const manualActions = [];
   if (conflicts.length > 0) manualActions.push('Merge or restore the preserved conflicting files, then rerun --update.');
   if (migrationStatus === 'recovery-failed') {
-    manualActions.push('Automatic rollback failed. Do not use the migrated workflow. Restore from recoveryPath and backupPath, then rerun --update.');
+    manualActions.push('Automatic rollback failed. Preserve edits, journal and backups. Reconcile the original state before retrying or using the workflow.');
   } else if (errors.length > 0) {
     manualActions.push('Resolve the reported error and rerun --update; the previous working configuration was preserved or restored.');
   }
@@ -825,7 +880,7 @@ function main() {
     }
     if (report.migrationStatus === 'recovery-failed') {
       console.error(
-        'Automatic rollback or recovery failed. Do not use the migrated workflow. Restore from recoveryPath/backupPath in the report, then retry.'
+        'Automatic rollback or recovery failed. Preserve edits, journal and backups. Follow manualActions in the report before retrying or using the workflow.'
       );
     } else {
       console.error('The migration did not activate. The previous configuration was preserved or restored; follow manualActions and retry.');
