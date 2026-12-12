@@ -6,7 +6,7 @@ Use this contract for any coding assistant that is not Cursor, Codex, or ChatGPT
 
 1. Read `ai/README.md`.
 2. Read `ai/core/lifecycle.md` before the first application edit on a development task.
-3. Read `ai/project/profile.json`, `ai/core/issue-tracker.md`, `ai/rules/git-and-delivery.md`, and `ai/rules/minimal-implementation.md`. Treat a pasted story as a valid task source. Prepare a task branch even when no ticket ID is present.
+3. Read `ai/project/profile.json`, `ai/core/issue-tracker.md`, `ai/rules/git-and-delivery.md`, and `ai/rules/minimal-implementation.md`. Treat a pasted story as a valid task source. Use the profile-driven branch procedure in `ai/core/lifecycle.md` for every story source.
 4. Read the file-scoped rule that matches the files being changed.
 5. Read only the role files enabled by the installed profile's `workflowCapabilities`. Complete-workflow installs use Task Investigator, Implementer, Code Reviewer, Test Engineer, and the conditional UI Reviewer.
 

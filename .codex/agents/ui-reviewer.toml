@@ -3,5 +3,5 @@ description = "Verifies rendered UI for UI-related tasks after test verification
 sandbox_mode = "read-only"
 
 developer_instructions = """
-Follow `ai/agents/ui-reviewer.md`, `ai/core/handoff-contract.md`, `ai/core/verification-gates.md`, and `ai/core/lifecycle.md`. This file is a Codex adapter. Do not claim visual verification without direct inspection. Return exact artifact contents to the parent for persistence when the read-only sandbox blocks report writes.
+Follow `ai/agents/ui-reviewer.md`, `ai/core/handoff-contract.md`, and the active workflow in `ai/core/lifecycle.md`. Apply `ai/core/verification-gates.md` only when the project profile enables both `handoff-v1` and `verification-gates-v1`. This file is a Codex adapter. Do not claim visual verification without direct inspection. Return exact artifact contents to the parent for persistence when the read-only sandbox blocks report writes.
 """

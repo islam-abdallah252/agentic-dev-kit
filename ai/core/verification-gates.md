@@ -18,7 +18,7 @@ The next stage must not start after `FAIL` or `BLOCKED`. An assertion without ev
 | Implementer | Investigation artifact exists and passed | Implementation report, changed files, diff, and any optional smoke-check evidence; implementation verification `PASS`. Smoke checks never replace Test Engineer verification. |
 | Code Reviewer | Implementation artifact exists and passed | Independent findings and acceptance-criteria assessment; review verification `PASS` |
 | Test Engineer | Code review artifact says `PASS` | Sole owner of authoritative post-review verification: exact profile commands, exit codes and results; test verification `PASS` |
-| UI Reviewer | Task is classified as UI-related and test verification passed | Rendered UI evidence and, only when accessed, Figma evidence; UI verification `PASS` |
+| UI Reviewer | Task is classified as UI-related and test verification passed | Rendered UI evidence and, when comparison is required, evidence tied to the accessible design references regardless of format; UI verification `PASS` |
 | Final verification | Every required prior gate passed | Delivery report with traceable artifacts and no open task blockers/defects |
 
 The UI Reviewer is skipped only when the investigation report records that the task has no frontend or UI effect. A skipped conditional stage is `NOT APPLICABLE`, not `PASS`.
