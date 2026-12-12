@@ -1110,6 +1110,16 @@ export function runPortabilitySelfTest(sourceRoot) {
         undefined);
       check('legacy-' + legacyLabel + '-has-no-new-investigator',
         fs.existsSync(path.join(legacyRoot, 'ai', 'agents', 'task-investigator.md')), false);
+      if (legacyCommit === 'aee9b2b') {
+        const rule = path.join(legacyRoot, 'ai/rules/git-and-delivery.md');
+        const original = fs.readFileSync(rule, 'utf8');
+        const edited = original + '\nConsumer-specific delivery policy.\n';
+        fs.writeFileSync(rule, edited);
+        const conflict = install({ sourceRoot, targetRoot: legacyRoot, update: true });
+        check('legacy-edited-delivery-conflict', conflict.conflicts.includes('ai/rules/git-and-delivery.md'), true);
+        check('legacy-edited-delivery-preserved', fs.readFileSync(rule, 'utf8') === edited, true);
+        fs.writeFileSync(rule, original);
+      }
       const legacyUpdate = install({ sourceRoot, targetRoot: legacyRoot, update: true });
       if (legacyUpdate.migrationStatus !== 'succeeded') {
         console.log('  LEGACY UPDATE DETAILS', legacyLabel, JSON.stringify({ conflicts: legacyUpdate.conflicts, errors: legacyUpdate.errors }));
@@ -1831,15 +1841,67 @@ export function runPortabilitySelfTest(sourceRoot) {
     write(interruptedBackup, 'ai/core/lifecycle.md', interruptedLifecycle);
     write(interruptedRoot, 'ai/core/lifecycle.md', 'partially applied bytes\n');
     write(interruptedRoot, 'ai/install/update-journal.json', JSON.stringify({
-      version: 1,
+      version: 2,
       backupRoot: interruptedBackup,
-      entries: [{ path: 'ai/core/lifecycle.md', existed: true }],
+      entries: [{
+        path: 'ai/core/lifecycle.md', existed: true,
+        originalHash: sha256(interruptedLifecycle), plannedHash: sha256('partially applied bytes\n'),
+      }],
     }, null, 2) + '\n');
     const recoveredUpdate = install({ sourceRoot, targetRoot: interruptedRoot, update: true });
     check('interrupted-update-recovered', recoveredUpdate.recoveredInterruptedUpdate, true);
     check('interrupted-update-succeeds', recoveredUpdate.migrationStatus, 'succeeded');
     check('interrupted-update-restores-lifecycle',
       fs.readFileSync(path.join(interruptedRoot, 'ai', 'core', 'lifecycle.md')).equals(interruptedLifecycle), true);
+
+    // Put a safe removal last so reverse-order rollback would lose it without preflight.
+    for (const scenario of ['restored', 'edited', 'new-edited', 'new-invalid', 'missing-backup', 'changed-backup', 'legacy', 'legacy-restored']) {
+      const targetRoot = path.join(parent, 'recovery-' + scenario);
+      const backupRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'agentic-dev-kit-backup-fixture-'));
+      try {
+        const journal = 'ai/install/update-journal.json';
+        const legacy = scenario.startsWith('legacy');
+        const restored = scenario.endsWith('restored');
+        const original = fs.readFileSync(path.join(sourceRoot, 'AGENTS.md'), 'utf8');
+        const planned = original.replace(AGENTS_PROJECT_END, 'Installed text\n' + AGENTS_PROJECT_END);
+        const current = restored ? original : scenario === 'edited'
+          ? planned.replace(AGENTS_PROJECT_END, 'Consumer edit\n' + AGENTS_PROJECT_END) : planned;
+        const created = scenario === 'new-edited' ? 'consumer edit' : 'installed';
+        if (scenario !== 'missing-backup') {
+          write(backupRoot, 'AGENTS.md', scenario === 'changed-backup' ? 'damaged' : original);
+        }
+        write(targetRoot, 'AGENTS.md', current);
+        write(targetRoot, 'new-file', created);
+        const entries = [{ path: 'AGENTS.md', existed: true }];
+        if (!legacy) {
+          Object.assign(entries[0], { originalHash: sha256(original), plannedHash: sha256(planned) });
+          entries.push({ path: 'new-file', existed: false, originalHash: null, plannedHash: sha256('installed') });
+          if (scenario === 'new-invalid') entries[1].originalHash = sha256('installed');
+        }
+        const journalBytes = JSON.stringify({ version: legacy ? 1 : 2, backupRoot, entries });
+        write(targetRoot, journal, journalBytes);
+        const result = install({ sourceRoot, targetRoot, update: true });
+        const label = 'recovery-' + scenario;
+        check(label + '-preserves-project', fs.readFileSync(path.join(targetRoot, 'AGENTS.md'), 'utf8') === current, true);
+        if (restored) {
+          check(label + '-recovered', result.recoveredInterruptedUpdate, true);
+          check(label + '-removes-only-owned-file', fs.existsSync(path.join(targetRoot, 'new-file')), legacy);
+          check(label + '-clears-journal', fs.existsSync(path.join(targetRoot, journal)), false);
+        } else {
+          check(label + '-stops', result.migrationStatus, 'recovery-failed');
+          check(label + '-identifies-path', result.errors[0].message.includes(scenario.startsWith('new-') ? 'new-file' : 'AGENTS.md'), true);
+          check(label + '-keeps-new-file', fs.readFileSync(path.join(targetRoot, 'new-file'), 'utf8'), created);
+          check(label + '-retains-journal', fs.readFileSync(result.recoveryPath, 'utf8') === journalBytes, true);
+          check(label + '-reports-backup', result.backupPath, backupRoot);
+          if (scenario !== 'missing-backup') {
+            check(label + '-retains-backup', fs.readFileSync(path.join(backupRoot, 'AGENTS.md'), 'utf8') ===
+              (scenario === 'changed-backup' ? 'damaged' : original), true);
+          }
+        }
+      } finally {
+        fs.rmSync(backupRoot, { recursive: true, force: true });
+      }
+    }
 
     const updateFailRoot = path.join(parent, 'update-copy-fail');
     install({ sourceRoot, targetRoot: updateFailRoot });

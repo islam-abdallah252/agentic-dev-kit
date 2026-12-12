@@ -53,6 +53,8 @@ After explicit approval for one or more groups:
 
 Never amend, reset, discard, overwrite, rewrite history, or force-push as part of this workflow. Push only after separate explicit approval; commit approval never authorizes a push.
 
+Commit or push approval does not authorize merging, tagging, publishing, releasing, or deploying. Each action requires explicit authorization within the requested scope.
+
 ## Repository delivery facts
 
 Delivery facts, hooks, CI, and deploy restrictions live in the project profile. Do not copy hosts, ports, or deploy commands into this rule. Do not commit `.env` files or secrets. Do not skip a hook the profile says is active.
