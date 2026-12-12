@@ -22,6 +22,14 @@ Report manual inspections as findings with file/section references and an explic
 
 Static instruction validation verifies instruction contracts only; it does not prove actual agent behavior.
 
+## Visual evidence
+
+For applicable visual inspections, record the inspected revision, route and UI state, runtime/browser, viewport size, locale/direction, and relevant data conditions in existing verification and evidence sections. Link screenshots or other available visual evidence to the acceptance criteria and the exact design reference being compared, when comparison is required. Record actual coverage, expected and observed differences, and inspection limits; do not imply that source inspection or translation/data assertions establish rendered visual fidelity.
+
+For visual regression claims, identify the baseline revision or reference and compare equivalent states and conditions. Record environment or data differences that limit comparison. If a comparable baseline is unavailable, report the regression claim as `UNVERIFIED`; an observed mismatch against an accessible required design may still be reported independently. Do not invent a baseline, a pixel tolerance, or a passing comparison.
+
+Report unavailable visual tools, runtime access, or required reference access and the affected criteria explicitly. Apply the existing check statuses and stage gates; missing required access is not passing evidence. Manual visual findings remain distinct from executed command checks. No screenshot service, pixel-diff tool, new report field, or lifecycle stage is required. Apply the safe evidence handling below to visual captures and reports.
+
 ## Security evidence
 
 For security findings, identify the exact security property or boundary verified and its limitations. Distinguish source inspection, automated security tests, and runtime/integration verification. Passing ordinary tests does not establish security; state which security behavior was exercised and what remains unverified.

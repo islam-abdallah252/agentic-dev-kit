@@ -481,6 +481,48 @@ if (/Run the relevant tests and checks\.?/.test(minimalImplementation)) {
 }
 
 const evidenceDoc = read('ai/core/evidence.md');
+// Static contract guards only; these do not establish rendered visual quality.
+const designQaContracts = [
+  ['ai/agents/task-investigator.md', read('ai/agents/task-investigator.md'), [
+    'record supplied design reference identifiers, revisions, frames/screens, relevant states, and access status',
+    'material ambiguity uses the existing blocker rule',
+    'Trace observable visual acceptance criteria to supplied requirements, accessible design references, or verified project conventions',
+    'Derive supported viewport sizes, locales, directions, and UI states from those sources and consumer configuration or repository evidence',
+    'Do not invent universal viewport sizes, pixel tolerances, visual standards, or locale requirements',
+  ]],
+  ['ai/agents/ui-reviewer.md', read('ai/agents/ui-reviewer.md'), [
+    'Independently compare the applicable rendered states against the accessible design references, regardless of reference format',
+    'Record expected and observed differences with evidence under `ai/core/evidence.md`',
+    'Implementer claims, source inspection, and passing tests do not establish visual fidelity',
+    'Report actual coverage and omissions, including rendered RTL and localization results separately from translation/data assertions',
+    'Required rendered access or required design comparison that is unavailable is `BLOCKED`',
+    'Unavailable access is not `NOT APPLICABLE` and never supports `PASS`',
+  ]],
+  ['ai/core/evidence.md', evidenceDoc, [
+    'record the inspected revision, route and UI state, runtime/browser, viewport size, locale/direction, and relevant data conditions',
+    'Link screenshots or other available visual evidence to the acceptance criteria and the exact design reference being compared',
+    'For visual regression claims, identify the baseline revision or reference and compare equivalent states and conditions',
+    'If a comparable baseline is unavailable, report the regression claim as `UNVERIFIED`',
+    'Manual visual findings remain distinct from executed command checks',
+    'No screenshot service, pixel-diff tool, new report field, or lifecycle stage is required',
+  ]],
+];
+for (const [file, text, phrases] of designQaContracts) {
+  for (const phrase of phrases) {
+    if (!text.includes(phrase)) fail(file + ' missing Design QA contract: ' + phrase);
+  }
+}
+const designQaContradictions = [
+  ['implementation-proof', /\bimplementer claims\s+(?:(?:can|may)\s+)?(?:prove|establish)\s+visual fidelity/i,
+    'accepts Implementer claims as visual proof', 'Implementer claims establish visual fidelity.'],
+  ['single-viewport-proof', /\bone viewport\s+(?:(?:can|may)\s+)?(?:proves?|establish(?:es)?)\s+all supported behavior/i,
+    'accepts one viewport as complete coverage', 'One viewport establishes all supported behavior.'],
+  ['unavailable-access-pass', /\bunavailable (?:rendered|design) access\s+(?:(?:can|may)\s+)?(?:supports?|permits?)\s+`?pass`?/i,
+    'permits PASS with unavailable required visual access', 'Unavailable rendered access supports PASS.'],
+];
+for (const [file, text] of designQaContracts) {
+  rejectAffirmativeClauses(text, file, designQaContradictions.map(([, pattern, message]) => [pattern, message]));
+}
 // These checks validate written contracts, not actual agent behavior.
 const securityContracts = [
   ['ai/core/lifecycle.md', workflow, [
@@ -1257,6 +1299,29 @@ if (process.argv.includes('--self-test')) {
     },
   ];
   const cases = [
+    ...designQaContracts.flatMap(([file, , phrases]) => phrases.map((phrase, index) => ({
+      name: 'design-qa-contract-missing-' + path.basename(file, '.md') + '-' + (index + 1),
+      file,
+      replace: [phrase, ''],
+      expected: 1,
+      expectedFailure: 'missing Design QA contract: ' + phrase,
+    }))),
+    { name: 'design-qa-valid-contracts', expected: 0 },
+    ...designQaContradictions.flatMap(([name, , message, example]) => [
+      {
+        name: 'design-qa-contradiction-' + name,
+        file: 'ai/agents/ui-reviewer.md',
+        append: '\n' + example + '\n',
+        expected: 1,
+        expectedFailure: message,
+      },
+      {
+        name: 'design-qa-prohibition-' + name,
+        file: 'ai/agents/ui-reviewer.md',
+        append: '\nNo ' + example[0].toLowerCase() + example.slice(1) + '\n',
+        expected: 0,
+      },
+    ]),
     ...securityContracts.flatMap(([file, , phrases]) => phrases.map((phrase, index) => ({
       name: 'security-contract-missing-' + path.basename(file, '.md') + '-' + (index + 1),
       file,
