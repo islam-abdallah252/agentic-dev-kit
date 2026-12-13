@@ -1,8 +1,10 @@
 import { spawnSync } from 'child_process';
 import crypto from 'crypto';
 import fs from 'fs';
-import os from 'os';
 import path from 'path';
+import {
+  acquireInstallerLock, applyTransaction, journalRelative, readDestination, recoverInterruptedUpdate, storageRelative,
+} from './transaction.mjs';
 import {
   AGENTS_REGION_FORMAT,
   agentsExceedsMaxLength,
@@ -65,14 +67,15 @@ const cursorTemplates = [
 const workflowCapabilities = ['handoff-v1', 'verification-gates-v1'];
 const stateRelative = 'ai/install/managed-state.json';
 const reportRelative = 'ai/install/conflict-report.json';
-const journalRelative = 'ai/install/update-journal.json';
 const requiredSourceFiles = [
   'ai/CORE_VERSION', 'ai/README.md', 'ai/validate.mjs', 'ai/portability-self-test.mjs',
   'ai/core/README.md', 'ai/core/lifecycle.md', 'ai/core/issue-tracker.md', 'ai/core/evidence.md',
   'ai/core/handoff-contract.md', 'ai/core/verification-gates.md', 'ai/agents/task-investigator.md',
   'ai/agents/implementer.md', 'ai/agents/code-reviewer.md', 'ai/agents/test-engineer.md', 'ai/agents/ui-reviewer.md',
   'ai/adapters/cursor.md', 'ai/adapters/codex.md', 'ai/adapters/chatgpt.md', 'ai/adapters/generic.md',
-  'ai/install/bootstrap.mjs', 'ai/install/cli.mjs', 'ai/install/legacy-baselines.json',
+  'ai/install/bootstrap.mjs', 'ai/install/transaction.mjs', 'ai/install/filesystem-evidence.mjs',
+  'ai/install/filesystem-evidence.md', 'ai/install/filesystem-evidence.test.mjs',
+  'ai/install/cli.mjs', 'ai/install/legacy-baselines.json',
   'ai/install/README.md', 'ai/install/QUICKSTART.md', 'ai/install/task-branch-guard.mjs',
   'ai/project/SCHEMA.md', 'ai/templates/task-state.md', 'ai/workflows/development-lifecycle.md',
   'ai/rules/project-context.md', 'ai/rules/angular-typescript.md', 'ai/rules/ui-html.md', 'ai/rules/ui-scss.md',
@@ -85,17 +88,6 @@ const requiredSourceFiles = [
   '.codex/agents/implementer.toml', '.codex/agents/code-reviewer.toml', '.codex/agents/test-engineer.toml',
   '.codex/agents/ui-reviewer.toml',
 ];
-
-function readActiveProfiles(targetRoot) {
-  const profilePath = path.join(targetRoot, 'ai', 'project', 'profile.json');
-  if (!fs.existsSync(profilePath)) return new Set();
-  try {
-    const profile = JSON.parse(fs.readFileSync(profilePath, 'utf8'));
-    return new Set((profile.activeProfiles ?? []).map((id) => String(id)));
-  } catch {
-    return new Set();
-  }
-}
 
 function isMacMetadata(relative) {
   const base = path.basename(String(relative).replace(/\\/g, '/'));
@@ -137,7 +129,7 @@ function addSourceEntry(sourceRoot, relative, entries) {
   if (!fs.existsSync(absolute)) return;
   const stat = fs.statSync(absolute);
   if (stat.isDirectory()) {
-    for (const name of fs.readdirSync(absolute)) addSourceEntry(sourceRoot, path.join(rel, name), entries);
+    for (const name of fs.readdirSync(absolute).sort()) addSourceEntry(sourceRoot, path.join(rel, name), entries);
     return;
   }
   entries.set(rel, fs.readFileSync(absolute));
@@ -177,17 +169,23 @@ function readJson(absolute) {
   return JSON.parse(fs.readFileSync(absolute, 'utf8'));
 }
 
-function readInstallState(sourceRoot, targetRoot, previousVersion) {
+function receiptTarget(root, identity) {
+  // A receipt only attests to the directory in which this installer generated it.
+  return sha256(JSON.stringify([root, String(identity.dev), String(identity.ino)]));
+}
+
+function readInstallState(sourceRoot, stateBytes, previousVersion, targetId) {
   const empty = { files: {}, agentsMd: null };
-  const statePath = path.join(targetRoot, stateRelative);
-  if (fs.existsSync(statePath)) {
+  if (stateBytes) {
     try {
-      const state = readJson(statePath);
-      if (state && state.files && typeof state.files === 'object') {
-        return { files: state.files, agentsMd: regionReceiptFromState(state.agentsMd) };
+      const state = JSON.parse(stateBytes.toString('utf8'));
+      const files = state?.files;
+      if (state?.targetId === targetId && files && typeof files === 'object' && !Array.isArray(files)
+        && Object.values(files).every(isReceiptHash)) {
+        return { files, agentsMd: regionReceiptFromState(state.agentsMd) };
       }
     } catch {
-      return empty;
+      // Official legacy snapshots are independent evidence when a receipt is unreadable.
     }
   }
   const legacyPath = path.join(sourceRoot, 'ai', 'install', 'legacy-baselines.json');
@@ -206,9 +204,13 @@ function readInstallState(sourceRoot, targetRoot, previousVersion) {
   }
 }
 
+function isReceiptHash(value) {
+  return typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
+}
+
 function regionReceiptFromState(value) {
   if (!value || value.format !== AGENTS_REGION_FORMAT) return null;
-  if (typeof value.managedHash !== 'string' || typeof value.projectHash !== 'string') return null;
+  if (!isReceiptHash(value.managedHash) || !isReceiptHash(value.projectHash)) return null;
   return {
     managedHash: value.managedHash,
     projectHash: value.projectHash,
@@ -310,15 +312,18 @@ function installedVersion(existingProfile, targetRoot) {
 }
 
 function hashIsOwned(ownership, relative, current) {
+  if (!Object.hasOwn(ownership, relative)) return false;
   const accepted = ownership[relative];
-  if (!accepted) return false;
   const hashes = Array.isArray(accepted) ? accepted : [accepted];
   return hashes.includes(sha256(current));
 }
 
 function textEquivalent(left, right) {
   if (left.includes(0) || right.includes(0)) return false;
-  return left.toString('utf8').replaceAll('\r\n', '\n') === right.toString('utf8').replaceAll('\r\n', '\n');
+  const leftText = left.toString('utf8');
+  const rightText = right.toString('utf8');
+  if (!Buffer.from(leftText).equals(left) || !Buffer.from(rightText).equals(right)) return false;
+  return leftText.replaceAll('\r\n', '\n') === rightText.replaceAll('\r\n', '\n');
 }
 
 function blockingParent(targetRoot, relative) {
@@ -330,172 +335,144 @@ function blockingParent(targetRoot, relative) {
   return null;
 }
 
-function resolveInside(root, relative) {
-  if (path.isAbsolute(relative)) throw new Error('journal path must be relative: ' + relative);
-  const resolvedRoot = path.resolve(root);
-  const resolved = path.resolve(resolvedRoot, relative);
-  if (resolved !== resolvedRoot && !resolved.startsWith(resolvedRoot + path.sep)) {
-    throw new Error('journal path escapes its root: ' + relative);
-  }
-  return resolved;
+function reportError(code, message) {
+  return Object.assign(new Error(message), { code });
 }
 
-function verifiedBackupRoot(value) {
-  const resolved = path.resolve(String(value ?? ''));
-  const prefix = path.resolve(os.tmpdir(), 'agentic-dev-kit-backup-');
-  if (!resolved.startsWith(prefix) || path.dirname(resolved) !== path.resolve(os.tmpdir()) ||
-      fs.lstatSync(resolved, { throwIfNoEntry: false })?.isSymbolicLink()) {
-    throw new Error('invalid update backup path');
-  }
-  return resolved;
+function sameEntry(current, expected) {
+  return current?.ino === expected.ino && current.dev === expected.dev;
 }
 
-function recoveryHash(root, relative) {
-  const file = resolveInside(root, relative);
-  let current = path.resolve(root);
-  for (const part of path.relative(current, file).split(path.sep)) {
-    current = path.join(current, part);
-    const stat = fs.lstatSync(current, { throwIfNoEntry: false });
-    if (!stat) return null;
-    if (current === file ? !stat.isFile() : !stat.isDirectory()) {
-      throw new Error('unexpected recovery file type or symbolic link: ' + relative);
-    }
-  }
-  return sha256(fs.readFileSync(file));
+function descriptorPath(fd, name = '') {
+  return path.join('/proc/self/fd', String(fd), name);
 }
 
-function recoverInterruptedUpdate(targetRoot) {
-  const journalPath = path.join(targetRoot, journalRelative);
-  if (!fs.existsSync(journalPath)) return false;
-  const journal = readJson(journalPath);
-  if (![1, 2].includes(journal.version) || !Array.isArray(journal.entries) || !journal.entries.length) {
-    throw new Error('invalid update journal version or entries');
-  }
-  const backupRoot = verifiedBackupRoot(journal.backupRoot);
-  const plan = [];
-  const seen = new Set();
+function mountId(fd) {
+  const match = fs.readFileSync('/proc/self/fdinfo/' + fd, 'utf8').match(/^mnt_id:\s*(\d+)$/m);
+  if (!match) throw reportError('ENOTSUP', 'Cannot verify the migration report mount boundary.');
+  return match[1];
+}
+
+function reportFailure(error) {
+  return { path: reportRelative, code: error.code ?? 'EREPORT', message: String(error.message ?? error) };
+}
+
+function persistMigrationReport(requestedRoot, targetRoot, targetIdentity, report) {
+  const { O_CREAT, O_DIRECTORY, O_EXCL, O_NOFOLLOW, O_RDONLY, O_WRONLY } = fs.constants;
+  const unsafePath = () => reportError('EUNSAFE_REPORT_PATH', 'The migration report directory is unsafe or changed.');
+  const directories = [];
+  let stagedFd;
+  let stagedPath;
+  let stagedIdentity;
+  let verifyStorage;
+  let persistence;
   try {
-    // Plan every destination before reverting any of them, including never-applied writes.
-    for (const entry of [...journal.entries].reverse()) {
-      const target = resolveInside(targetRoot, entry.path);
-      if (seen.has(target) || typeof entry.existed !== 'boolean' ||
-          (journal.version === 2 && (!/^[a-f0-9]{64}$/.test(entry.plannedHash) ||
-            (!entry.existed && entry.originalHash !== null)))) {
-        throw new Error('invalid or duplicate recovery entry: ' + entry.path);
-      }
-      seen.add(target);
-      const current = recoveryHash(targetRoot, entry.path);
-      const original = entry.existed ? recoveryHash(backupRoot, entry.path) : null;
-      if (entry.existed && (!original || (journal.version === 2 && original !== entry.originalHash))) {
-        throw new Error('missing or changed recovery backup: ' + entry.path);
-      }
-      if (current === original) continue;
-      if (journal.version === 1 || !current || current !== entry.plannedHash) {
-        throw new Error('cannot verify installer ownership of changed destination: ' + entry.path);
-      }
-      plan.push({ entry, target, original });
+    // Portable Node pathname operations cannot pin intermediate directories.
+    // Use Linux procfs descriptor paths and reject unsupported runtimes.
+    if (process.platform !== 'linux' || !O_DIRECTORY || !O_NOFOLLOW ||
+        typeof process.geteuid !== 'function' || typeof fs.statfsSync !== 'function' ||
+        fs.statfsSync('/proc/self/fd').type !== 0x9fa0) {
+      throw reportError('ENOTSUP', 'Safe migration report publication requires Linux procfs descriptor paths.');
     }
-    for (const { entry, target, original } of plan) {
-      if (recoveryHash(targetRoot, entry.path) !== entry.plannedHash) {
-        throw new Error('destination changed during recovery: ' + entry.path);
-      }
-      if (entry.existed) {
-        const bytes = fs.readFileSync(resolveInside(backupRoot, entry.path));
-        if (sha256(bytes) !== original) throw new Error('backup changed during recovery: ' + entry.path);
-        writeAtomic(target, bytes);
-      } else {
-        fs.rmSync(target);
-      }
-    }
-  } catch (error) {
-    error.backupPath = backupRoot;
-    throw error;
-  }
-  fs.rmSync(journalPath, { force: true });
-  fs.rmSync(backupRoot, { recursive: true, force: true });
-  return true;
-}
-
-function writeAtomic(absolute, contents) {
-  fs.mkdirSync(path.dirname(absolute), { recursive: true });
-  const temporary = absolute + '.agentic-upgrade-' + process.pid;
-  fs.writeFileSync(temporary, contents);
-  fs.renameSync(temporary, absolute);
-}
-
-function applyTransaction(targetRoot, changes, { failAfterApply = null, failRollback = false } = {}) {
-  if (changes.length === 0) {
-    return { rollbackAttempted: false, rollbackSucceeded: null, recoveryPath: null, backupPath: null, appliedPaths: [] };
-  }
-  const backupRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'agentic-dev-kit-backup-'));
-  const journalPath = path.join(targetRoot, journalRelative);
-  const entries = [];
-  const appliedPaths = [];
-  try {
-    for (const change of changes) {
-      const target = path.join(targetRoot, change.path);
-      const existed = fs.existsSync(target) && fs.statSync(target).isFile();
-      let originalHash = null;
-      if (existed) {
-        const backup = path.join(backupRoot, change.path);
-        fs.mkdirSync(path.dirname(backup), { recursive: true });
-        fs.copyFileSync(target, backup);
-        originalHash = sha256(fs.readFileSync(backup));
-      }
-      entries.push({ path: change.path, existed, originalHash, plannedHash: sha256(change.contents) });
-    }
-    writeAtomic(journalPath, JSON.stringify({ version: 2, backupRoot, entries }, null, 2) + '\n');
-    let appliedCount = 0;
-    for (const change of changes) {
-      writeAtomic(path.join(targetRoot, change.path), change.contents);
-      appliedCount += 1;
-      appliedPaths.push(change.path);
-      if (failAfterApply !== null && appliedCount >= failAfterApply) throw new Error('injected apply failure');
-    }
-    fs.rmSync(journalPath, { force: true });
-    fs.rmSync(backupRoot, { recursive: true, force: true });
-    return {
-      rollbackAttempted: false,
-      rollbackSucceeded: null,
-      recoveryPath: null,
-      backupPath: null,
-      appliedPaths,
-    };
-  } catch (error) {
-    let rollbackError = null;
-    try {
-      if (failRollback) throw new Error('injected rollback failure');
-      if (fs.existsSync(journalPath)) recoverInterruptedUpdate(targetRoot);
-      else fs.rmSync(backupRoot, { recursive: true, force: true });
-    } catch (caughtRollbackError) {
-      rollbackError = caughtRollbackError;
-    }
-    if (rollbackError) {
-      return {
-        rollbackAttempted: true,
-        rollbackSucceeded: false,
-        recoveryPath: fs.existsSync(journalPath) ? journalPath : null,
-        backupPath: fs.existsSync(backupRoot) ? backupRoot : null,
-        appliedPaths,
-        error,
-        rollbackError,
+    if (typeof requestedRoot !== 'string' || path.resolve(requestedRoot) !== targetRoot) throw unsafePath();
+    const owner = BigInt(process.geteuid());
+    function openDirectory(entry, { ancestor = false, privateStorage = false, create = false } = {}) {
+      const check = (stat) => {
+        const trustedOwner = stat.uid === owner || (!privateStorage && stat.uid === 0n);
+        const safeMode = (stat.mode & (privateStorage ? 0o077n : 0o022n)) === 0n ||
+          (ancestor && (stat.mode & 0o1000n) !== 0n);
+        if (!stat.isDirectory() || stat.ino <= 0n || !trustedOwner || !safeMode) throw unsafePath();
       };
+      // The parent entry is reached through a pinned directory and the final
+      // component is opened with O_NOFOLLOW.
+      let fd;
+      try {
+        fd = fs.openSync(entry, O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
+      } catch (error) {
+        if (error.code === 'ENOTDIR' || error.code === 'ELOOP') throw unsafePath();
+        if (!create || error.code !== 'ENOENT') throw error;
+        fs.mkdirSync(entry, { mode: 0o755 });
+        fd = fs.openSync(entry, O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
+      }
+      const directory = { fd, entry, check };
+      directories.push(directory);
+      directory.stat = fs.fstatSync(fd, { bigint: true });
+      check(directory.stat);
+      if (!sameEntry(fs.statSync(descriptorPath(fd), { bigint: true }), directory.stat)) throw unsafePath();
+      return directory;
     }
-    return {
-      rollbackAttempted: true,
-      rollbackSucceeded: true,
-      recoveryPath: null,
-      backupPath: null,
-      appliedPaths,
-      error,
-      rollbackError: null,
+
+    let target = openDirectory('/', { ancestor: true });
+    const parts = targetRoot.split('/').filter(Boolean);
+    for (const [index, part] of parts.entries()) {
+      target = openDirectory(descriptorPath(target.fd, part), { ancestor: index < parts.length - 1 });
+    }
+    if (!sameEntry(target.stat, targetIdentity) || target.stat.uid !== owner || parts.length === 0) throw unsafePath();
+    const targetMount = mountId(target.fd);
+    function openProjectDirectory(parent, name, options) {
+      const directory = openDirectory(descriptorPath(parent.fd, name), options);
+      if (directory.stat.dev !== target.stat.dev || mountId(directory.fd) !== targetMount) throw unsafePath();
+      return directory;
+    }
+    const storage = openProjectDirectory(target, storageRelative, { privateStorage: true });
+    const storageBoundaryLength = directories.length;
+    const ai = openProjectDirectory(target, 'ai', { create: true });
+    const installDir = openProjectDirectory(ai, 'install', { create: true });
+    const destination = descriptorPath(installDir.fd, path.basename(reportRelative));
+    const verifyBoundary = (length = directories.length) => {
+      for (const { entry, stat, check } of directories.slice(0, length)) {
+        const current = fs.lstatSync(entry, { bigint: true, throwIfNoEntry: false });
+        if (!sameEntry(current, stat)) throw unsafePath();
+        check(current);
+      }
     };
+    verifyStorage = () => verifyBoundary(storageBoundaryLength);
+
+    verifyBoundary();
+    stagedPath = descriptorPath(storage.fd, '.agentic-report-' + crypto.randomUUID() + '.tmp');
+    stagedFd = fs.openSync(stagedPath, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0o600);
+    stagedIdentity = fs.fstatSync(stagedFd, { bigint: true });
+    fs.writeFileSync(stagedFd, JSON.stringify(report, null, 2) + '\n');
+    fs.fsyncSync(stagedFd);
+
+    verifyBoundary();
+    if (!sameEntry(fs.lstatSync(stagedPath, { bigint: true, throwIfNoEntry: false }), stagedIdentity)) throw unsafePath();
+    // Hard-link publication is atomic and only succeeds while the name is vacant.
+    fs.linkSync(stagedPath, destination);
+    verifyBoundary();
+    if (!sameEntry(fs.lstatSync(destination, { bigint: true, throwIfNoEntry: false }), stagedIdentity)) throw unsafePath();
+    persistence = { status: 'persisted', path: reportRelative };
+  } catch (error) {
+    persistence = { status: 'failed', error: reportFailure(error) };
+  } finally {
+    const cleanupErrors = [];
+    const clean = (operation) => {
+      try {
+        operation();
+      } catch (error) {
+        cleanupErrors.push(reportFailure(error));
+      }
+    };
+    // Only clean up the entry we exclusively created in pinned, private
+    // storage. A collision never yields an owned staging descriptor.
+    if (stagedIdentity) {
+      clean(() => {
+        verifyStorage();
+        if (!sameEntry(fs.lstatSync(stagedPath, { bigint: true, throwIfNoEntry: false }), stagedIdentity)) throw unsafePath();
+        fs.unlinkSync(stagedPath);
+      });
+    }
+    if (stagedFd !== undefined) clean(() => fs.closeSync(stagedFd));
+    for (const { fd } of directories.reverse()) clean(() => fs.closeSync(fd));
+    if (cleanupErrors.length > 0) persistence.cleanupErrors = cleanupErrors;
   }
+  return persistence;
 }
 
 function collectObsolete(incoming, ownership, targetRoot) {
-  return Object.keys(ownership).filter(
-    (relative) => isKitOwnedPath(relative) && !incoming.has(relative) && fs.existsSync(path.join(targetRoot, relative))
+  return Object.keys(ownership).sort().filter(
+    (relative) => path.posix.normalize(relative) === relative && isKitOwnedPath(relative)
+      && !incoming.has(relative) && fs.existsSync(path.join(targetRoot, relative))
   );
 }
 
@@ -573,11 +550,44 @@ function readKitVersion(sourceRoot, errors) {
   return packageVersion ?? coreVersion;
 }
 
-export function install({ sourceRoot, targetRoot, update = false, failAfterApply = null, failRollback = false } = {}) {
-  fs.mkdirSync(targetRoot, { recursive: true });
+export function install(options = {}) {
+  let lock;
+  let targetRoot;
+  let targetIdentity;
+  try {
+    fs.mkdirSync(options.targetRoot, { recursive: true });
+    targetRoot = fs.realpathSync(options.targetRoot);
+    targetIdentity = fs.lstatSync(targetRoot, { bigint: true });
+    lock = acquireInstallerLock(targetRoot);
+  } catch (error) {
+    return {
+      migrationStatus: 'failed', conflicts: [], errors: [{ path: 'installer-lock', message: error.message }],
+      manualActions: ['Inspect the lock and verify its owner has stopped before following the stale-lock procedure.'],
+      reportPersistence: { status: 'not-attempted' },
+    };
+  }
+  let report;
+  try {
+    report = installLocked({ ...options, targetRoot }, lock, receiptTarget(targetRoot, targetIdentity));
+  } finally {
+    try {
+      lock.release();
+    } catch (error) {
+      if (!report) throw error;
+      report.errors.push({ path: 'installer-lock', message: error.message });
+      report.migrationStatus = 'recovery-failed';
+      report.manualActions.push('Inspect the installer lock before retrying.');
+    }
+  }
+  report.reportPersistence = persistMigrationReport(options.targetRoot, targetRoot, targetIdentity, report);
+  return report;
+}
+
+function installLocked({ sourceRoot, targetRoot, update = false, failAfterApply = null, failRollback = false,
+  onTransactionEvent } = {}, lock, targetId) {
   let recoveredInterruptedUpdate = false;
   try {
-    recoveredInterruptedUpdate = recoverInterruptedUpdate(targetRoot);
+    recoveredInterruptedUpdate = recoverInterruptedUpdate(targetRoot, lock, onTransactionEvent);
   } catch (error) {
     const report = {
       previousInstalledVersion: null, newInstalledVersion: null, coreVersion: null, filesAdded: [], filesUpdated: [],
@@ -586,23 +596,31 @@ export function install({ sourceRoot, targetRoot, update = false, failAfterApply
       rollback: false, rollbackSucceeded: false, recoveryPath: path.join(targetRoot, journalRelative), backupPath: error.backupPath ?? null,
       updated: [], added: [], preserved: [], obsolete: [], appliedOrder: [], recoveredInterruptedUpdate: false,
     };
-    writeAtomic(path.join(targetRoot, reportRelative), JSON.stringify(report, null, 2) + '\n');
     return report;
   }
   const errors = [];
   const version = readKitVersion(sourceRoot, errors);
-  const activeProfiles = readActiveProfiles(targetRoot);
-  const { entries: incoming, copiedAngularProfiles } = sourceInventory(sourceRoot, activeProfiles, errors);
-  const profilePath = path.join(targetRoot, 'ai', 'project', 'profile.json');
+  const profileRelative = 'ai/project/profile.json';
   const profileDocPath = path.join(targetRoot, 'ai', 'project', 'profile.md');
-  const branchBase = detectTargetBaseBranch(targetRoot);
+  const detectedBase = detectTargetBaseBranch(targetRoot);
+  let profileBytes = null;
   let existingProfile = null;
-  if (fs.existsSync(profilePath)) {
-    try { existingProfile = readJson(profilePath); }
-    catch (error) { errors.push({ path: 'ai/project/profile.json', message: 'invalid profile: ' + String(error.message ?? error) }); }
+  try {
+    profileBytes = readDestination(targetRoot, profileRelative);
+    if (profileBytes) existingProfile = JSON.parse(profileBytes.toString('utf8'));
+  } catch (error) {
+    errors.push({ path: profileRelative, message: 'invalid profile: ' + String(error.message ?? error) });
   }
+  const activeProfiles = new Set(Array.isArray(existingProfile?.activeProfiles) ? existingProfile.activeProfiles.map(String) : []);
+  const { entries: incoming, copiedAngularProfiles } = sourceInventory(sourceRoot, activeProfiles, errors);
   const previousInstalledVersion = installedVersion(existingProfile, targetRoot);
-  const installState = readInstallState(sourceRoot, targetRoot, previousInstalledVersion);
+  let stateBytes = null;
+  try {
+    stateBytes = readDestination(targetRoot, stateRelative);
+  } catch (error) {
+    errors.push({ path: stateRelative, message: String(error.message ?? error) });
+  }
+  const installState = readInstallState(sourceRoot, stateBytes, previousInstalledVersion, targetId);
   const ownership = installState.files;
   const officialHashes = officialAgentHashes(sourceRoot);
   const conflicts = [];
@@ -621,7 +639,7 @@ export function install({ sourceRoot, targetRoot, update = false, failAfterApply
         continue;
       }
       added.push(relative);
-      changes.push({ path: relative, contents });
+      changes.push({ path: relative, contents, expectedHash: null });
       if (relative === 'AGENTS.md') {
         const parsed = parseAgentsRegions(contents);
         if (!parsed) errors.push({ path: 'AGENTS.md', message: 'kit AGENTS.md region markers are invalid' });
@@ -657,7 +675,7 @@ export function install({ sourceRoot, targetRoot, update = false, failAfterApply
       }
       if (agentsOutcome.contents && !agentsOutcome.contents.equals(current)) {
         updated.push(relative);
-        changes.push({ path: relative, contents: agentsOutcome.contents });
+        changes.push({ path: relative, contents: agentsOutcome.contents, expectedHash: sha256(current) });
       } else {
         preserved.push(relative);
       }
@@ -669,23 +687,27 @@ export function install({ sourceRoot, targetRoot, update = false, failAfterApply
     }
     if (update && (hashIsOwned(ownership, relative, current) || textEquivalent(current, contents))) {
       updated.push(relative);
-      changes.push({ path: relative, contents });
+      changes.push({ path: relative, contents, expectedHash: sha256(current) });
     } else {
       conflicts.push(relative);
       preserved.push(relative);
     }
   }
 
+  const previousBase = existingProfile?.branch?.base ?? 'unknown';
+  let nextBase = previousBase;
   let profileAction = 'left-existing';
-  if (version && !existingProfile && !fs.existsSync(profilePath)) {
-    changes.push({ path: 'ai/project/profile.json', contents: JSON.stringify(skeletonProfile(version, branchBase), null, 2) + '\n', order: 2 });
+  if (version && profileBytes === null) {
+    nextBase = detectedBase;
+    changes.push({ path: profileRelative, contents: JSON.stringify(skeletonProfile(version, nextBase), null, 2) + '\n', expectedHash: null, order: 2 });
     added.push('ai/project/profile.json');
     profileAction = 'created-unknowns';
   } else if (existingProfile) {
     const next = structuredClone(existingProfile);
     let changed = false;
-    if (version && branchBase !== 'unknown' && next?.branch?.base === 'unknown') {
-      next.branch.base = branchBase;
+    if (version && detectedBase !== 'unknown' && next?.branch?.base === 'unknown') {
+      next.branch.base = detectedBase;
+      nextBase = detectedBase;
       changed = true;
       profileAction = 'refreshed-base';
     }
@@ -695,10 +717,10 @@ export function install({ sourceRoot, targetRoot, update = false, failAfterApply
       changed = JSON.stringify(next) !== JSON.stringify(existingProfile);
       if (changed && profileAction === 'left-existing') profileAction = 'refreshed-version-and-capabilities';
     }
-    if (changed) changes.push({ path: 'ai/project/profile.json', contents: JSON.stringify(next, null, 2) + '\n', order: 2 });
+    if (changed) changes.push({ path: profileRelative, contents: JSON.stringify(next, null, 2) + '\n', expectedHash: sha256(profileBytes), order: 2 });
   }
   if (!fs.existsSync(profileDocPath)) {
-    changes.push({ path: 'ai/project/profile.md', contents: installerProfileDoc });
+    changes.push({ path: 'ai/project/profile.md', contents: installerProfileDoc, expectedHash: null });
     added.push('ai/project/profile.md');
   }
 
@@ -710,11 +732,11 @@ export function install({ sourceRoot, targetRoot, update = false, failAfterApply
       ownedFiles[relative] = sha256(contents);
     }
   }
-  const state = { installedVersion: version, workflowCapabilities: [...workflowCapabilities], files: ownedFiles };
+  const state = { installedVersion: version, targetId, workflowCapabilities: [...workflowCapabilities], files: ownedFiles };
   if (agentsOutcome && !agentsOutcome.conflict && !agentsOutcome.error && agentsOutcome.regions) {
     state.agentsMd = agentsOutcome.regions;
   }
-  changes.push({ path: stateRelative, contents: JSON.stringify(state, null, 2) + '\n', order: 1 });
+  changes.push({ path: stateRelative, contents: JSON.stringify(state, null, 2) + '\n', expectedHash: stateBytes === null ? null : sha256(stateBytes), order: 1 });
   changes.sort((left, right) => (left.order ?? 0) - (right.order ?? 0));
 
   const obsolete = collectObsolete(incoming, ownership, targetRoot);
@@ -723,16 +745,18 @@ export function install({ sourceRoot, targetRoot, update = false, failAfterApply
   let recoveryPath = null;
   let backupPath = null;
   let appliedOrder = [];
+  let archivePath = null;
   let migrationStatus = 'succeeded';
   if (errors.length > 0) migrationStatus = 'failed';
   else if (conflicts.length > 0) migrationStatus = 'conflicts';
   else {
-    const applied = applyTransaction(targetRoot, changes, { failAfterApply, failRollback });
+    const applied = applyTransaction(targetRoot, lock, changes, { failAfterApply, failRollback, onTransactionEvent });
     rollback = applied.rollbackAttempted;
     rollbackSucceeded = applied.rollbackSucceeded;
-    recoveryPath = applied.recoveryPath;
-    backupPath = applied.backupPath;
+    recoveryPath = applied.recoveryPath ?? null;
+    backupPath = applied.backupPath ?? null;
     appliedOrder = applied.appliedPaths;
+    archivePath = applied.archivePath ?? null;
     if (applied.error) {
       errors.push({ path: 'transaction', message: String(applied.error.message ?? applied.error) });
       if (applied.rollbackError) {
@@ -752,7 +776,9 @@ export function install({ sourceRoot, targetRoot, update = false, failAfterApply
     updated.length = 0;
   }
   const manualActions = [];
-  if (conflicts.length > 0) manualActions.push('Merge or restore the preserved conflicting files, then rerun --update.');
+  if (conflicts.length > 0) manualActions.push(
+    'Save and review the conflicting files. Preserve project behavior in consumer-owned files before restoring a verified kit baseline, then rerun --update.'
+  );
   if (migrationStatus === 'recovery-failed') {
     manualActions.push('Automatic rollback failed. Preserve edits, journal and backups. Reconcile the original state before retrying or using the workflow.');
   } else if (errors.length > 0) {
@@ -773,8 +799,10 @@ export function install({ sourceRoot, targetRoot, update = false, failAfterApply
     added,
     preserved: [...new Set(preserved)],
     obsolete,
-    profileAction,
-    branchBase,
+    profileAction: migrationStatus === 'succeeded' ? profileAction
+      : migrationStatus === 'recovery-failed' ? 'requires-reconciliation' : profileBytes ? 'left-existing' : 'not-created',
+    branchBase: migrationStatus === 'succeeded' ? nextBase
+      : migrationStatus === 'recovery-failed' ? null : previousBase,
     overwritten: [],
     rollback,
     rollbackSucceeded,
@@ -782,9 +810,9 @@ export function install({ sourceRoot, targetRoot, update = false, failAfterApply
     recoveryPath,
     backupPath,
     appliedOrder,
+    archivePath,
     angularCursorRulesCopied: copiedAngularProfiles,
   };
-  writeAtomic(path.join(targetRoot, reportRelative), JSON.stringify(report, null, 2) + '\n');
   return report;
 }
 
@@ -806,15 +834,16 @@ function ensureHook(hooks, event, entry) {
   return true;
 }
 
-function materializeCursorHook(root) {
+function materializeCursorHook(root, lock) {
   const guardPath = path.join(root, 'ai', 'install', 'task-branch-guard.mjs');
   if (!fs.existsSync(guardPath)) {
     throw new Error('missing ai/install/task-branch-guard.mjs');
   }
-  const hooksPath = path.join(root, '.cursor', 'hooks.json');
+  const hooksPath = '.cursor/hooks.json';
+  const original = readDestination(root, hooksPath);
   let config = { version: 1, hooks: {} };
-  if (fs.existsSync(hooksPath)) {
-    config = JSON.parse(fs.readFileSync(hooksPath, 'utf8'));
+  if (original !== null) {
+    config = JSON.parse(original.toString('utf8'));
     if (!config || typeof config !== 'object' || Array.isArray(config)) {
       throw new Error('invalid .cursor/hooks.json');
     }
@@ -834,9 +863,16 @@ function materializeCursorHook(root) {
       failClosed: true,
     }),
   ].some(Boolean);
-  if (!fs.existsSync(hooksPath) || changed) {
-    fs.mkdirSync(path.dirname(hooksPath), { recursive: true });
-    fs.writeFileSync(hooksPath, JSON.stringify(config, null, 2) + '\n');
+  if (original === null || changed) {
+    const result = applyTransaction(root, lock, [{
+      path: hooksPath,
+      contents: JSON.stringify(config, null, 2) + '\n',
+      expectedHash: original === null ? null : sha256(original),
+    }]);
+    if (result.error) {
+      const evidence = result.recoveryPath ? ' Recovery journal: ' + result.recoveryPath : '';
+      throw new Error(result.error.message + evidence);
+    }
   }
   return { changed };
 }
@@ -850,9 +886,20 @@ function main() {
     process.exit(1);
   }
   if (process.argv.includes('--materialize-cursor')) {
-    const root = hasTarget ? path.resolve(process.argv[targetFlag + 1]) : process.cwd();
+    const target = hasTarget ? path.resolve(process.argv[targetFlag + 1]) : process.cwd();
     try {
-      console.log(JSON.stringify({ materializeCursor: true, ...materializeCursorHook(root) }));
+      const root = fs.realpathSync(target);
+      const lock = acquireInstallerLock(root);
+      let result;
+      try {
+        if (readDestination(root, journalRelative) !== null) {
+          throw new Error('An installer journal is active. Resolve it through the installer recovery procedure first.');
+        }
+        result = materializeCursorHook(root, lock);
+      } finally {
+        lock.release();
+      }
+      console.log(JSON.stringify({ materializeCursor: true, ...result }));
     } catch (error) {
       console.error(error.message ?? error);
       process.exit(1);
@@ -874,6 +921,16 @@ function main() {
   }
   const report = install({ sourceRoot, targetRoot, update });
   console.log(JSON.stringify(report, null, 2));
+  if (report.reportPersistence.status === 'failed') {
+    const { path: file, code, message } = report.reportPersistence.error;
+    console.error('Migration report persistence failed (' + code + '): ' + file + ': ' + message);
+    if (report.migrationStatus === 'succeeded') {
+      console.error('The migration completed. Use the result on stdout for this run.');
+    }
+  }
+  for (const { code, message } of report.reportPersistence.cleanupErrors ?? []) {
+    console.error('Migration report staging cleanup failed (' + code + '): ' + message);
+  }
   if (report.errors.length > 0) {
     for (const error of report.errors) {
       console.error('Bootstrap failed (exit 4): ' + error.path + ': ' + error.message);
@@ -885,7 +942,8 @@ function main() {
     } else {
       console.error('The migration did not activate. The previous configuration was preserved or restored; follow manualActions and retry.');
     }
-    process.exit(4);
+    process.exitCode = 4;
+    return;
   }
   if (report.conflicts.length > 0) {
     console.error(
@@ -898,7 +956,7 @@ function main() {
         'AGENTS.md conflict: merge the existing file so it still points at `ai/README.md`, `ai/core/lifecycle.md`, and Single-agent fallback. `node ai/validate.mjs` cannot pass until that merge is done.'
       );
     }
-    process.exit(3);
+    process.exitCode = 3;
   }
 }
 

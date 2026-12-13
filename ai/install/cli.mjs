@@ -11,18 +11,19 @@ if (!Number.isFinite(major) || major < 18) {
 }
 
 const args = process.argv.slice(2);
+const releaseCommand = 'npx --yes github:islam-abdallah252/agentic-dev-kit#v2.0.0';
 if (args.includes('--source')) {
   console.error('Do not pass --source to the package entry point. The installed package is the source.');
   process.exit(1);
 }
 if (args.includes('--update') && !args.includes('--target')) {
-  console.error('Usage: npx --yes github:islam-abdallah252/agentic-dev-kit --target <repository> --update');
+  console.error('Usage: ' + releaseCommand + ' --target <repository> --update');
   process.exit(1);
 }
 if (!args.includes('--target') && !args.includes('--materialize-cursor')) {
-  console.error('Usage: npx --yes github:islam-abdallah252/agentic-dev-kit --target <repository>');
-  console.error('       npx --yes github:islam-abdallah252/agentic-dev-kit --target <repository> --update');
-  console.error('       npx --yes github:islam-abdallah252/agentic-dev-kit --materialize-cursor');
+  console.error('Usage: ' + releaseCommand + ' --target <repository>');
+  console.error('       ' + releaseCommand + ' --target <repository> --update');
+  console.error('       ' + releaseCommand + ' --materialize-cursor');
   process.exit(1);
 }
 

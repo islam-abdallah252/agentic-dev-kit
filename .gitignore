@@ -148,3 +148,9 @@ vite.config.ts.timestamp-*
 
 # Turbo Repo
 .turbo
+
+# ADK installer runtime state
+/.adk-transactions/
+/ai/install/update-journal.json
+/ai/install/conflict-report.json
+/ai/install/managed-state.json

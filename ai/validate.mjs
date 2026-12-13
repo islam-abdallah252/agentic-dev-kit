@@ -14,7 +14,8 @@ import {
   parseAgentsRegions,
 } from './lib/agents-md.mjs';
 import { loadProfile, validateCommitMessage } from './lib/policy.mjs';
-import { runPortabilitySelfTest } from './portability-self-test.mjs';
+import { checkPortabilityHistory, runPortabilitySelfTest } from './portability-self-test.mjs';
+import { runFilesystemEvidenceSelfTest } from './install/filesystem-evidence.test.mjs';
 
 function resolveValidationRoot(argv = process.argv) {
   const rootFlag = argv.indexOf('--root');
@@ -1251,6 +1252,7 @@ if (failed) process.exit(1);
 console.log('VALIDATION OK');
 
 if (process.argv.includes('--self-test')) {
+  if (!checkPortabilityHistory(root)) process.exit(1);
   const fixtureParent = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-policy-validation-'));
   const fixtureInputs = ['ai', '.cursor', '.codex', 'rules', 'AGENTS.md'];
   const messageCases = [
@@ -2166,6 +2168,8 @@ if (process.argv.includes('--self-test')) {
       if (relevant) console.log('  ' + relevant);
       if (!passed) selfTestFailed = true;
     }
+    // Run the read-only evidence tests before the independent portability fixtures.
+    if (runFilesystemEvidenceSelfTest()) selfTestFailed = true;
     if (runPortabilitySelfTest(root)) selfTestFailed = true;
   } finally {
     fs.rmSync(fixtureParent, { recursive: true, force: true });

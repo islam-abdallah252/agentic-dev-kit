@@ -114,6 +114,20 @@ const noTicketProfile = {
   },
 };
 
+const historicalUpgradeFixtures = [
+  ['1.3.0', 'aee9b2b'], ['1.2.0', 'ce57ec1'], ['1.2.0', '22f8769'], ['1.2.0', '581a5af'], ['1.2.0', '7692467'],
+];
+
+export function checkPortabilityHistory(sourceRoot) {
+  const missing = historicalUpgradeFixtures
+    .map(([, commit]) => commit)
+    .filter((commit) => git(sourceRoot, ['cat-file', '-e', commit + '^{commit}']).status !== 0);
+  if (!missing.length) return true;
+  console.error('SELF-TEST REQUIRES GIT HISTORY: run --self-test from a Kit source Git checkout with the historical upgrade fixtures.');
+  console.error('Missing commits: ' + missing.join(', ') + '. Use a full source clone or fetch the required history.');
+  return false;
+}
+
 export function runPortabilitySelfTest(sourceRoot) {
   const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-portability-'));
   const kitVersion = JSON.parse(fs.readFileSync(path.join(sourceRoot, 'package.json'), 'utf8')).version;
@@ -1099,9 +1113,7 @@ export function runPortabilitySelfTest(sourceRoot) {
     check('update-success-keeps-name', successAfter.project.name, 'kept-on-success');
     check('update-success-activates-profile-last', successUpdate.appliedOrder.at(-1), 'ai/project/profile.json');
 
-    for (const [legacyVersion, legacyCommit] of [
-      ['1.3.0', 'aee9b2b'], ['1.2.0', 'ce57ec1'], ['1.2.0', '22f8769'], ['1.2.0', '581a5af'], ['1.2.0', '7692467'],
-    ]) {
+    for (const [legacyVersion, legacyCommit] of historicalUpgradeFixtures) {
       const legacyLabel = legacyVersion + '-' + legacyCommit;
       const legacyRoot = path.join(parent, 'legacy-' + legacyLabel.replaceAll('.', '-'));
       materializeLegacy(legacyRoot, legacyVersion, legacyCommit);
@@ -1788,6 +1800,269 @@ export function runPortabilitySelfTest(sourceRoot) {
       fs.readFileSync(path.join(customizedCanonicalRoot, 'ai', 'agents', 'implementer.md'), 'utf8'),
       '# Consumer customized implementer\n');
 
+    const profileDestination = 'ai/project/profile.json';
+    const receiptDestination = 'ai/install/managed-state.json';
+    const journalDestination = 'ai/install/update-journal.json';
+    const bootstrapPath = path.join(sourceRoot, 'ai', 'install', 'bootstrap.mjs');
+
+    function seedTransactionFixture(label) {
+      const fixturePath = path.join(parent, 'transaction-' + label);
+      fs.mkdirSync(fixturePath, { recursive: true });
+      const targetRoot = fs.realpathSync(fixturePath);
+      const options = { sourceRoot, targetRoot, update: true };
+      const fresh = install({ sourceRoot, targetRoot });
+      if (fresh.migrationStatus !== 'succeeded') throw new Error(JSON.stringify(fresh));
+      downgradeProfile(targetRoot);
+      const profilePath = path.join(targetRoot, profileDestination);
+      const receiptPath = path.join(targetRoot, receiptDestination);
+      const original = fs.readFileSync(profilePath);
+      const older = JSON.parse(original);
+      const edit = Buffer.from(JSON.stringify({ ...older, project: { ...older.project, name: 'External change' } }) + '\r\n');
+      // Ensure a receipt rollback must restore different bytes.
+      write(targetRoot, receiptDestination, Buffer.concat([fs.readFileSync(receiptPath), Buffer.from(' ')]));
+      return { options, targetRoot, profilePath, receiptPath, original, edit };
+    }
+
+    function saveIndependently(destination, bytes) {
+      const child = spawnSync(process.execPath, ['-e', `
+        require('fs').writeFileSync(process.argv[1], Buffer.from(process.argv[2], 'base64'));
+      `, destination, bytes.toString('base64')], { encoding: 'utf8', timeout: 10000 });
+      if (child.status !== 0 || !fs.readFileSync(destination).equals(bytes)) {
+        throw new Error('Could not save independent fixture edit: ' + child.stderr);
+      }
+    }
+
+    function evidenceContains(directory, bytes) {
+      if (!directory || !fs.existsSync(directory)) return false;
+      return fs.readdirSync(directory, { withFileTypes: true }).some((entry) => {
+        const file = path.join(directory, entry.name);
+        return entry.isDirectory() ? evidenceContains(file, bytes) :
+          entry.isFile() && fs.readFileSync(file).equals(bytes);
+      });
+    }
+
+    const editOther = Buffer.from('Independent edit to second destination\r\n');
+    for (const scenario of [
+      'after-journal', 'before-backup', 'before-first-displacement', 'between-writes', 'rename-boundary',
+      'after-displacement', 'recreated-before-publication', 'recreated-before-restoration',
+      'during-rollback', 'after-applied-write', 'multiple-edits', 'no-edit',
+    ]) {
+      const { options, targetRoot, profilePath, receiptPath, original, edit } = seedTransactionFixture(scenario);
+      const label = 'concurrent-update-' + scenario;
+      const rollbackRace = scenario === 'during-rollback' || scenario === 'recreated-before-restoration';
+      const readFileSync = fs.readFileSync;
+      const renameSync = fs.renameSync;
+      const linkSync = fs.linkSync;
+      let triggered = false;
+      let replaceAtLink;
+      let held;
+      let result;
+      const openProfile = scenario === 'after-displacement' ? fs.openSync(profilePath, 'r+') : null;
+      function inject(destination, bytes) {
+        if (triggered) return;
+        triggered = true;
+        saveIndependently(destination, bytes);
+      }
+      try {
+        // Replay the ownership gap at the actual filesystem call. The old
+        // installer renamed over the live path; the new one must capture it.
+        if (scenario === 'rename-boundary') {
+          fs.renameSync = (from, to) => {
+            if (from === profilePath || to === profilePath) inject(profilePath, edit);
+            return renameSync(from, to);
+          };
+        }
+        if (scenario.startsWith('recreated-before-')) {
+          fs.linkSync = (from, to) => {
+            if (to === replaceAtLink) inject(to, to === receiptPath ? editOther : edit);
+            return linkSync(from, to);
+          };
+        }
+        if (scenario === 'before-backup') {
+          const profileIdentity = fs.statSync(profilePath);
+          fs.readFileSync = (file, ...args) => {
+            const bytes = readFileSync(file, ...args);
+            const opened = typeof file === 'number' ? fs.fstatSync(file) : null;
+            if (file === profilePath || (opened?.dev === profileIdentity.dev && opened.ino === profileIdentity.ino)) {
+              inject(profilePath, edit);
+            }
+            return bytes;
+          };
+        }
+        result = install({
+          ...options,
+          failAfterApply: rollbackRace ? 1 : null,
+          onTransactionEvent({ phase, path: relative, holdingPath }) {
+            if (scenario === 'after-journal' && phase === 'journal-published') inject(profilePath, edit);
+            if (scenario === 'before-first-displacement' && phase === 'before-displacement') inject(receiptPath, editOther);
+            if (scenario === 'between-writes' && phase === 'after-publication' && relative === receiptDestination) {
+              inject(profilePath, edit);
+            }
+            if (scenario === 'after-applied-write' && phase === 'after-publication' && relative === receiptDestination) {
+              inject(receiptPath, editOther);
+            }
+            if (scenario === 'after-displacement' && phase === 'after-displacement' && relative === profileDestination) {
+              held = holdingPath;
+              // The writer keeps the file handle that was opened before the
+              // installer moved the live path to its private holding slot.
+              const child = spawnSync(process.execPath, ['-e', `
+                const fs = require('fs');
+                fs.ftruncateSync(3, 0);
+                fs.writeFileSync(3, Buffer.from(process.argv[1], 'base64'));
+              `, edit.toString('base64')], { stdio: ['ignore', 'pipe', 'pipe', openProfile], timeout: 10000 });
+              triggered = child.status === 0 && fs.readFileSync(held).equals(edit);
+            }
+            if (scenario === 'recreated-before-publication' && phase === 'before-publication' && relative === profileDestination) {
+              held = holdingPath;
+              replaceAtLink = profilePath;
+            }
+            if (rollbackRace && relative === receiptDestination) {
+              if (scenario === 'during-rollback' && phase === 'before-recovery-displacement') inject(receiptPath, editOther);
+              if (scenario === 'recreated-before-restoration' && phase === 'before-restoration') replaceAtLink = receiptPath;
+            }
+            if (scenario === 'multiple-edits' && phase === 'after-publication' && relative === receiptDestination && !triggered) {
+              inject(profilePath, edit);
+              saveIndependently(receiptPath, editOther);
+            }
+          },
+        });
+      } finally {
+        fs.renameSync = renameSync;
+        fs.readFileSync = readFileSync;
+        fs.linkSync = linkSync;
+        if (openProfile !== null) fs.closeSync(openProfile);
+      }
+
+      if (scenario === 'no-edit') {
+        check(label + '-succeeds', result.migrationStatus, 'succeeded');
+        check(label + '-version-updated', JSON.parse(fs.readFileSync(profilePath)).coreVersion, kitVersion);
+        check(label + '-profile-activated-last', result.appliedOrder.at(-1), profileDestination);
+        check(label + '-no-active-journal', fs.existsSync(path.join(targetRoot, journalDestination)), false);
+        check(label + '-archive-retains-original', evidenceContains(result.archivePath, original), true);
+        continue;
+      }
+      const receiptEdited = rollbackRace || ['before-first-displacement', 'after-applied-write', 'multiple-edits'].includes(scenario);
+      const editPath = receiptEdited ? receiptPath : profilePath;
+      const expectedBytes = receiptEdited ? editOther : edit;
+      const evidence = result.backupPath ?? result.archivePath;
+      check(label + '-writer-fired', triggered, true);
+      check(label + '-explicit-failure', result.migrationStatus !== 'succeeded' && result.errors.length > 0, true);
+      // The profile is the first detected conflict when both destinations change.
+      const reportedPath = receiptEdited && scenario !== 'multiple-edits' ? receiptDestination : profileDestination;
+      check(label + '-reports-path', result.errors.some(({ message }) => message.includes(
+        reportedPath,
+      )), true);
+      check(label + '-preserves-exact-edit', fs.existsSync(editPath) && fs.readFileSync(editPath).equals(expectedBytes), true);
+      if (scenario !== 'before-backup') {
+        check(label + '-retains-evidence', Boolean(evidence && fs.existsSync(evidence)), true);
+      }
+      if (scenario === 'rename-boundary' || scenario === 'after-journal') {
+        check(label + '-retains-journal', Boolean(result.recoveryPath && fs.existsSync(result.recoveryPath)), true);
+      }
+      if (held) {
+        check(label + '-held-version-survives', fs.existsSync(held) && fs.readFileSync(held).equals(
+          scenario === 'after-displacement' ? edit : original,
+        ), true);
+      }
+      if (scenario === 'before-first-displacement') {
+        check(label + '-no-payload-published', result.appliedOrder.length, 0);
+        check(label + '-profile-preserved', fs.readFileSync(profilePath).equals(original), true);
+      }
+      if (scenario === 'between-writes') check(label + '-receipt-applied-first', result.appliedOrder[0], receiptDestination);
+      if (scenario === 'multiple-edits') {
+        check(label + '-preserves-second-edit', fs.readFileSync(profilePath).equals(edit), true);
+        const journal = fs.readFileSync(result.recoveryPath);
+        for (let retry = 0; retry < 2; retry += 1) {
+          const retried = install(options);
+          check(label + '-retry-stops-' + retry, retried.migrationStatus, 'recovery-failed');
+          check(label + '-retry-preserves-both-edits-' + retry,
+            fs.readFileSync(profilePath).equals(edit) && fs.readFileSync(receiptPath).equals(editOther), true);
+          check(label + '-retry-retains-active-evidence-' + retry,
+            fs.existsSync(result.recoveryPath) && JSON.parse(fs.readFileSync(result.recoveryPath)).version === JSON.parse(journal).version, true);
+        }
+      }
+    }
+
+    const installerOwner = '.adk-transactions/lock/owner.json';
+    const competing = seedTransactionFixture('competing-process');
+    let competingReport;
+    const firstInstaller = install({
+      ...competing.options,
+      onTransactionEvent({ phase }) {
+        if (phase !== 'journal-published') return;
+        const journal = path.join(competing.targetRoot, journalDestination);
+        const activeJournal = fs.readFileSync(journal);
+        const owner = fs.readFileSync(path.join(competing.targetRoot, installerOwner));
+        const second = spawnSync(process.execPath, [
+          bootstrapPath, '--source', sourceRoot, '--target', competing.targetRoot, '--update',
+        ], { encoding: 'utf8', timeout: 10000 });
+        competingReport = JSON.parse(second.stdout);
+        check('transaction-competing-process-exit', second.status, 4);
+        check('transaction-competing-process-keeps-journal', fs.readFileSync(journal).equals(activeJournal), true);
+        check('transaction-competing-process-keeps-lock', fs.readFileSync(path.join(competing.targetRoot, installerOwner)).equals(owner), true);
+        check('transaction-competing-process-keeps-profile', fs.readFileSync(competing.profilePath).equals(competing.original), true);
+      },
+    });
+    check('transaction-competing-process-reports-lock', competingReport?.errors.some(({ message }) => /lock/i.test(message)), true);
+    check('transaction-competing-process-first-completes', firstInstaller.migrationStatus, 'succeeded');
+
+    const childFixture = path.join(parent, 'interrupted-transaction.mjs');
+    fs.writeFileSync(childFixture, `
+      import fs from 'node:fs';
+      import { pathToFileURL } from 'node:url';
+      const [bootstrap, options, boundary, receipt, processRecord] = process.argv.slice(2);
+      const { install } = await import(pathToFileURL(bootstrap));
+      fs.writeFileSync(processRecord, String(process.pid));
+      const result = install({
+        ...JSON.parse(options),
+        onTransactionEvent({ phase, path }) {
+          if (phase === boundary && (!path || path === receipt)) process.exit(91);
+        },
+      });
+      console.log(JSON.stringify(result));
+    `);
+    for (const boundary of ['journal-published', 'after-displacement', 'after-publication', 'before-terminal']) {
+      const label = 'transaction-interrupted-' + boundary;
+      const fixture = seedTransactionFixture(label);
+      const processRecord = path.join(parent, 'owner-' + boundary + '.txt');
+      const journal = path.join(fixture.targetRoot, journalDestination);
+      const ownerPath = path.join(fixture.targetRoot, installerOwner);
+      const child = spawnSync(process.execPath, [
+        childFixture, bootstrapPath, JSON.stringify(fixture.options), boundary, receiptDestination, processRecord,
+      ], { encoding: 'utf8', timeout: 10000 });
+      check(label + '-stops-at-boundary', child.status, 91);
+      const journalBytes = fs.readFileSync(journal);
+      const ownerBytes = fs.readFileSync(ownerPath);
+      const manifest = JSON.parse(journalBytes);
+      check(label + '-journal-v3', manifest.version, 3);
+      const transaction = path.join(fixture.targetRoot, '.adk-transactions', 'transaction-' + manifest.id);
+      const publishedInode = boundary === 'after-publication' ? fs.statSync(fixture.receiptPath).ino : null;
+      if (publishedInode !== null) {
+        check(label + '-proves-published-identity',
+          fs.statSync(path.join(transaction, 'staged', receiptDestination)).ino, publishedInode);
+      }
+      check(label + '-owner-is-exited-child', JSON.parse(ownerBytes).pid, Number(fs.readFileSync(processRecord)));
+      const blocked = install(fixture.options);
+      check(label + '-stale-lock-fails-closed', blocked.migrationStatus !== 'succeeded' &&
+        blocked.errors.some(({ message }) => /lock/i.test(message)), true);
+      check(label + '-stale-lock-keeps-owner-and-intent',
+        fs.readFileSync(ownerPath).equals(ownerBytes) && fs.readFileSync(journal).equals(journalBytes), true);
+      // The fixture owns the whole synthetic repo and has reaped its only
+      // installer. Preserve the verified lock as the manual procedure requires.
+      fs.renameSync(path.dirname(ownerPath), path.join(parent, 'retired-lock-' + boundary));
+      const recovered = install(fixture.options);
+      check(label + '-recovers', recovered.recoveredInterruptedUpdate, true);
+      check(label + '-update-finishes', recovered.migrationStatus, 'succeeded');
+      check(label + '-no-active-journal', fs.existsSync(journal), false);
+      if (publishedInode !== null) {
+        check(label + '-retains-owned-capture',
+          fs.statSync(path.join(transaction, 'rollback', receiptDestination)).ino, publishedInode);
+      }
+      const retried = install(fixture.options);
+      check(label + '-repeat-succeeds', retried.migrationStatus, 'succeeded');
+      check(label + '-repeat-does-not-recover-again', retried.recoveredInterruptedUpdate, false);
+    }
+
     const rollbackRoot = path.join(parent, 'transaction-rollback');
     install({ sourceRoot, targetRoot: rollbackRoot });
     const rollbackProfilePath = path.join(rollbackRoot, 'ai', 'project', 'profile.json');
@@ -1836,26 +2111,69 @@ export function runPortabilitySelfTest(sourceRoot) {
 
     const interruptedRoot = path.join(parent, 'interrupted-update');
     install({ sourceRoot, targetRoot: interruptedRoot });
-    const interruptedLifecycle = fs.readFileSync(path.join(interruptedRoot, 'ai', 'core', 'lifecycle.md'));
+    const lifecycleRelative = 'ai/core/lifecycle.md';
+    const interruptedPath = path.join(interruptedRoot, lifecycleRelative);
+    const interruptedLifecycle = fs.readFileSync(interruptedPath);
+    const plannedLifecycle = 'partially applied bytes\n';
     const interruptedBackup = fs.mkdtempSync(path.join(os.tmpdir(), 'agentic-dev-kit-backup-interrupted-test-'));
-    write(interruptedBackup, 'ai/core/lifecycle.md', interruptedLifecycle);
-    write(interruptedRoot, 'ai/core/lifecycle.md', 'partially applied bytes\n');
-    write(interruptedRoot, 'ai/install/update-journal.json', JSON.stringify({
+    write(interruptedBackup, lifecycleRelative, interruptedLifecycle);
+    const legacyJournalBytes = JSON.stringify({
       version: 2,
       backupRoot: interruptedBackup,
       entries: [{
-        path: 'ai/core/lifecycle.md', existed: true,
-        originalHash: sha256(interruptedLifecycle), plannedHash: sha256('partially applied bytes\n'),
+        path: lifecycleRelative, existed: true,
+        originalHash: sha256(interruptedLifecycle), plannedHash: sha256(plannedLifecycle),
       }],
-    }, null, 2) + '\n');
-    const recoveredUpdate = install({ sourceRoot, targetRoot: interruptedRoot, update: true });
-    check('interrupted-update-recovered', recoveredUpdate.recoveredInterruptedUpdate, true);
-    check('interrupted-update-succeeds', recoveredUpdate.migrationStatus, 'succeeded');
-    check('interrupted-update-restores-lifecycle',
-      fs.readFileSync(path.join(interruptedRoot, 'ai', 'core', 'lifecycle.md')).equals(interruptedLifecycle), true);
+    }, null, 2) + '\n';
+    write(interruptedRoot, journalDestination, legacyJournalBytes);
+    const legacyCrashOwner = path.join(parent, 'legacy-recovery-owner.txt');
+    const legacyCrash = spawnSync(process.execPath, [
+      childFixture, bootstrapPath, JSON.stringify({ sourceRoot, targetRoot: interruptedRoot, update: true }),
+      'before-terminal', lifecycleRelative, legacyCrashOwner,
+    ], { encoding: 'utf8', timeout: 10000 });
+    const legacyLock = path.join(interruptedRoot, installerOwner);
+    check('legacy-recovery-interrupted-before-terminal', legacyCrash.status, 91);
+    check('legacy-recovery-interrupted-owner', JSON.parse(fs.readFileSync(legacyLock)).pid,
+      Number(fs.readFileSync(legacyCrashOwner)));
+    fs.renameSync(path.dirname(legacyLock), path.join(parent, 'retired-lock-legacy-recovery'));
+    const templatePath = path.join(parent, 'legacy-payload-template');
+    fs.writeFileSync(templatePath, plannedLifecycle);
+    fs.renameSync(interruptedPath, path.join(parent, 'archived-legacy-original'));
+    saveIndependently(interruptedPath, Buffer.from(plannedLifecycle));
+    const independentInode = fs.statSync(interruptedPath).ino;
+    check('legacy-recovery-restart-independent-inode', independentInode !== fs.statSync(templatePath).ino, true);
+    const resumedLegacy = install({ sourceRoot, targetRoot: interruptedRoot, update: true });
+    check('legacy-recovery-restart-refuses-matching-payload', resumedLegacy.migrationStatus, 'recovery-failed');
+    check('legacy-recovery-restart-retains-live-inode', fs.statSync(interruptedPath).ino, independentInode);
+    check('legacy-recovery-restart-retains-live-bytes', fs.readFileSync(interruptedPath, 'utf8'), plannedLifecycle);
+    check('legacy-recovery-restart-retains-journal', fs.readFileSync(resumedLegacy.recoveryPath, 'utf8'), legacyJournalBytes);
+    const legacySidecar = path.join(interruptedRoot, '.adk-transactions', 'transaction-legacy-' + sha256(legacyJournalBytes));
+    check('legacy-recovery-restart-retains-held-original',
+      fs.readFileSync(path.join(legacySidecar, 'holding', lifecycleRelative)).equals(interruptedLifecycle), true);
 
-    // Put a safe removal last so reverse-order rollback would lose it without preflight.
-    for (const scenario of ['restored', 'edited', 'new-edited', 'new-invalid', 'missing-backup', 'changed-backup', 'legacy', 'legacy-restored']) {
+    for (const phase of ['recovery-pending', 'completed']) {
+      // Simulate the old hash-only recovery having captured the independent
+      // inode before exiting, with or without a completed progress record.
+      const captured = path.join(legacySidecar, 'rollback', lifecycleRelative);
+      if (phase === 'recovery-pending') {
+        fs.mkdirSync(path.dirname(captured), { recursive: true });
+        fs.renameSync(interruptedPath, captured);
+      } else {
+        fs.writeFileSync(interruptedPath, interruptedLifecycle);
+      }
+      write(legacySidecar, 'state.json', JSON.stringify({
+        phase, entries: { [lifecycleRelative]: { apply: 'published', recovery: phase === 'completed' ? 'published' : 'recovery-pending' } },
+      }));
+      const restarted = install({ sourceRoot, targetRoot: interruptedRoot, update: true });
+      const label = 'legacy-recovery-old-capture-' + phase;
+      check(label + '-blocks', restarted.migrationStatus, 'recovery-failed');
+      check(label + '-keeps-live-state', fs.existsSync(interruptedPath), phase === 'completed');
+      check(label + '-keeps-captured-inode', fs.statSync(captured).ino, independentInode);
+      check(label + '-keeps-captured-bytes', fs.readFileSync(captured, 'utf8'), plannedLifecycle);
+      check(label + '-keeps-journal', fs.readFileSync(restarted.recoveryPath, 'utf8'), legacyJournalBytes);
+    }
+
+    for (const scenario of ['restored', 'identical', 'mixed', 'edited', 'new-edited', 'new-invalid', 'missing-backup', 'changed-backup', 'legacy', 'legacy-restored']) {
       const targetRoot = path.join(parent, 'recovery-' + scenario);
       const backupRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'agentic-dev-kit-backup-fixture-'));
       try {
@@ -1864,14 +2182,21 @@ export function runPortabilitySelfTest(sourceRoot) {
         const restored = scenario.endsWith('restored');
         const original = fs.readFileSync(path.join(sourceRoot, 'AGENTS.md'), 'utf8');
         const planned = original.replace(AGENTS_PROJECT_END, 'Installed text\n' + AGENTS_PROJECT_END);
-        const current = restored ? original : scenario === 'edited'
+        const current = restored || scenario === 'mixed' ? original : scenario === 'edited'
           ? planned.replace(AGENTS_PROJECT_END, 'Consumer edit\n' + AGENTS_PROJECT_END) : planned;
         const created = scenario === 'new-edited' ? 'consumer edit' : 'installed';
         if (scenario !== 'missing-backup') {
           write(backupRoot, 'AGENTS.md', scenario === 'changed-backup' ? 'damaged' : original);
         }
-        write(targetRoot, 'AGENTS.md', current);
-        write(targetRoot, 'new-file', created);
+        if (scenario === 'identical') {
+          fs.mkdirSync(targetRoot, { recursive: true });
+          saveIndependently(path.join(targetRoot, 'AGENTS.md'), Buffer.from(current));
+        } else {
+          write(targetRoot, 'AGENTS.md', current);
+        }
+        if (scenario === 'mixed') saveIndependently(path.join(targetRoot, 'new-file'), Buffer.from(created));
+        else if (scenario !== 'restored') write(targetRoot, 'new-file', created);
+        const projectInode = fs.statSync(path.join(targetRoot, 'AGENTS.md')).ino;
         const entries = [{ path: 'AGENTS.md', existed: true }];
         if (!legacy) {
           Object.assign(entries[0], { originalHash: sha256(original), plannedHash: sha256(planned) });
@@ -1883,16 +2208,39 @@ export function runPortabilitySelfTest(sourceRoot) {
         const result = install({ sourceRoot, targetRoot, update: true });
         const label = 'recovery-' + scenario;
         check(label + '-preserves-project', fs.readFileSync(path.join(targetRoot, 'AGENTS.md'), 'utf8') === current, true);
+        check(label + '-preserves-project-inode', fs.statSync(path.join(targetRoot, 'AGENTS.md')).ino, projectInode);
         if (restored) {
           check(label + '-recovered', result.recoveredInterruptedUpdate, true);
-          check(label + '-removes-only-owned-file', fs.existsSync(path.join(targetRoot, 'new-file')), legacy);
+          check(label + '-preserves-original-vacancy', fs.existsSync(path.join(targetRoot, 'new-file')), legacy);
           check(label + '-clears-journal', fs.existsSync(path.join(targetRoot, journal)), false);
         } else {
           check(label + '-stops', result.migrationStatus, 'recovery-failed');
-          check(label + '-identifies-path', result.errors[0].message.includes(scenario.startsWith('new-') ? 'new-file' : 'AGENTS.md'), true);
+          // Under hash-only legacy journals, a planned-hash match is still ambiguous, so
+          // new-edited can surface AGENTS.md before new-file. new-invalid fails entry checks
+          // on new-file; mixed keeps AGENTS.md already restored.
+          check(label + '-identifies-path', result.errors[0].message.includes(
+            scenario === 'mixed' || scenario === 'new-invalid' ? 'new-file' : 'AGENTS.md'
+          ), true);
           check(label + '-keeps-new-file', fs.readFileSync(path.join(targetRoot, 'new-file'), 'utf8'), created);
           check(label + '-retains-journal', fs.readFileSync(result.recoveryPath, 'utf8') === journalBytes, true);
           check(label + '-reports-backup', result.backupPath, backupRoot);
+          if (scenario === 'identical' || scenario === 'mixed') {
+            const liveRelative = scenario === 'mixed' ? 'new-file' : 'AGENTS.md';
+            const liveInode = fs.statSync(path.join(targetRoot, liveRelative)).ino;
+            function rollbackHasInode(directory) {
+              if (!fs.existsSync(directory)) return false;
+              return fs.readdirSync(directory, { withFileTypes: true }).some((entry) => {
+                const file = path.join(directory, entry.name);
+                if (entry.isDirectory()) return rollbackHasInode(file);
+                return entry.isFile() && file.includes(`${path.sep}rollback${path.sep}`) &&
+                  fs.statSync(file).ino === liveInode;
+              });
+            }
+            check(label + '-does-not-archive-live-inode',
+              rollbackHasInode(path.join(targetRoot, '.adk-transactions')), false);
+            check(label + '-ownership-conflict',
+              result.errors[0].message.includes('cannot verify installer ownership'), true);
+          }
           if (scenario !== 'missing-backup') {
             check(label + '-retains-backup', fs.readFileSync(path.join(backupRoot, 'AGENTS.md'), 'utf8') ===
               (scenario === 'changed-backup' ? 'damaged' : original), true);
@@ -2220,11 +2568,19 @@ export function runPortabilitySelfTest(sourceRoot) {
     check('installer-cli-partial-failure-exit', partialRun.status, 4);
     check('partial-copy-preserves-blocker', fs.readFileSync(path.join(partial, '.cursor'), 'utf8'), 'not-a-directory');
     check('partial-copy-applies-no-earlier-file', fs.existsSync(path.join(partial, 'ai', 'CORE_VERSION')), false);
-    const partialReport = JSON.parse(
-      fs.readFileSync(path.join(partial, 'ai', 'install', 'conflict-report.json'), 'utf8')
-    );
+    const partialReport = JSON.parse(partialRun.stdout);
+    const partialReportPath = path.join(partial, 'ai', 'install', 'conflict-report.json');
     check('partial-copy-reports-error', partialReport.errors.length > 0, true);
     check('partial-copy-does-not-claim-rollback', partialReport.rollback, false);
+    if (process.platform === 'linux') {
+      check('partial-report-is-persisted', partialReport.reportPersistence.status, 'persisted');
+      const savedPartialReport = JSON.parse(fs.readFileSync(partialReportPath, 'utf8'));
+      check('partial-report-file-preserves-error', savedPartialReport.errors.length > 0, true);
+      check('partial-report-file-does-not-claim-rollback', savedPartialReport.rollback, false);
+    } else {
+      check('partial-report-fails-closed', partialReport.reportPersistence.error?.code, 'ENOTSUP');
+      check('partial-report-file-is-absent', fs.existsSync(partialReportPath), false);
+    }
 
     const cleanSource = path.join(parent, 'clean-source');
     fs.mkdirSync(cleanSource);
@@ -2401,11 +2757,14 @@ export function runPortabilitySelfTest(sourceRoot) {
       Boolean(missingVersionReport?.errors?.some((item) => item.path === 'ai/CORE_VERSION')),
       true
     );
-    check(
-      'missing-core-version-writes-report-file',
-      fs.existsSync(path.join(missingVersionTarget, 'ai', 'install', 'conflict-report.json')),
-      true
-    );
+    const missingVersionReportPath = path.join(missingVersionTarget, 'ai', 'install', 'conflict-report.json');
+    if (process.platform === 'linux') {
+      check('missing-core-version-report-is-persisted', missingVersionReport?.reportPersistence?.status, 'persisted');
+      check('missing-core-version-writes-report-file', fs.existsSync(missingVersionReportPath), true);
+    } else {
+      check('missing-core-version-report-fails-closed', missingVersionReport?.reportPersistence?.error?.code, 'ENOTSUP');
+      check('missing-core-version-report-file-is-absent', fs.existsSync(missingVersionReportPath), false);
+    }
     check(
       'missing-core-version-stderr-explains-failure',
       missingVersionRun.stderr.includes('Bootstrap failed (exit 4): ai/CORE_VERSION'),

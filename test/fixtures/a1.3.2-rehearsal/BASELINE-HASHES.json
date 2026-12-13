@@ -1,0 +1,44 @@
+{
+  "capturedAt": "2026-12-13T18:55:35.643Z",
+  "adk": {
+    "branch": "codex/core-verification-remediation",
+    "head": "d5527d3121e84313ea070f517ed12ecfa921d6c3"
+  },
+  "consumer": {
+    "branch": "dev",
+    "head": "0a7328c9b8f117d8b02ce80ff65b0645d3303495",
+    "status": "M ai/install/conflict-report.json"
+  },
+  "hashes": {
+    "AGENTS_md": "ea0bd65d6864708a00e3ee3fdf4d031cf8efc1820e5461a742d01499ce909c33",
+    "profile_json": "68cd05997cb5899d90ac351e6c44e8e258016eb8609bdab21fda8baa041d6fdf",
+    "profile_md": "6e4fd87fa5b0cbf955db8192722c7a160192daf4a7df07f61fecdfb2670e73fe",
+    "gitignore": "b6d9457f1d7ad949a8a4f56db99e217174abbd71b3347daa983a79267ceba001",
+    "conflict_report_HEAD": "4ca43a1ce04d943b37182c41f249a618845826ceb22cc19234d62d6c2d964e5a",
+    "conflict_report_WT": "13ead4a2efaaf2f415ea15d5cb67613f6bb19ce2af53241acf73951b4d73e3c5",
+    "ten_consumer": {
+      "ai/validate.mjs": "6095edec453142c0e2fefe1984b36309941d43287d97d9b971b76b110ecb1723",
+      "ai/portability-self-test.mjs": "5daa28aaf67440f352dce621b3234a5163e6a5cb6c2918159b7b29dfff4debb2",
+      "ai/adapters/chatgpt.md": "bd6f1a1c719389979a3dd2651c70c23383919d7a457ffaa552c85a167f1527b4",
+      "ai/adapters/cursor.md": "1a9a46c0ee81e8cd42989140961faabe7a2d9921b77e0dabcb47b7d214a67c14",
+      "ai/discovery/discover.mjs": "6507126fdc231527a0558821a76f1300f19eab340a8c07972962a0f0235caf79",
+      "ai/discovery/generate-profile.mjs": "1eace53d35f53882ac078d88bac0d509a2f9a5ce1def1283469ad172e9283853",
+      "ai/install/QUICKSTART.md": "007cf82da06eb20317638715e312f701d545c8579aeed7ad7e0996af7ad17204",
+      "ai/install/README.md": "46703f9b22fb868955d2b7aa6e11551bbf63efa4dc75906ce7be3928dcae1e51",
+      "ai/install/bootstrap.mjs": "ddacddce4933cdeb28edb57662c2381199f847b3686b9ee359c49871f9ab122a",
+      "ai/install/task-branch-guard.mjs": "e938f9ba24537d3b690b8f23a12988b1e058f75f569947dcefd58fa98892c5b7"
+    },
+    "ten_adk": {
+      "ai/validate.mjs": "77ea24a58fd9d4c4f3e333dde7acfeb5c5ec68b50a230697b76d5894cc29058d",
+      "ai/portability-self-test.mjs": "2d9379b016ea596459b92566e96c34b28af65be4998859a30ff6192f92b4b723",
+      "ai/adapters/chatgpt.md": "29d09e124c8829a3958ce569a96051063d0616c9ae9badff638ecde564bf827c",
+      "ai/adapters/cursor.md": "be792265080fb6624c89a1f10040e037cb25ac70983bf5a835cc3b9c54f2f730",
+      "ai/discovery/discover.mjs": "81f666b045eda4f52710f629264423c0558ca6b7e6f9cfcc9ef45c9727b24ede",
+      "ai/discovery/generate-profile.mjs": "d508414c8b78eb1b6f515cb20c1a1ec14f591f59340817771f50663b8f45aba5",
+      "ai/install/QUICKSTART.md": "40c852c3ccc4c8f964399996542aeb804e35811b124560a1af04bd04fea09ee6",
+      "ai/install/README.md": "782c32308f73d4c2da5d90c8502d27a15e9502e2c1bb5a9b78b4121a89701573",
+      "ai/install/bootstrap.mjs": "c5bff808cc210821424a294f0da665810314837f004bbc5e1bcb688fc20d1a5e",
+      "ai/install/task-branch-guard.mjs": "4794f56a8eea89ec346ef413f8ffed48cacafa966ef4627b71579c7a073224e2"
+    }
+  }
+}

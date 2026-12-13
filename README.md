@@ -7,12 +7,14 @@ This repository is the standalone source of the `ai/` system. It is not an appli
 ## Prerequisites
 
 - Node.js **18 or later** (`node -v`)
-- `npx` from npm 7 or later (included with current Node.js installers)
-- A consumer application directory you can write to
+- `npx` from npm 7 or later, Git, and access to GitHub for a GitHub install
+- A writable local target that meets the [installer's ownership and filesystem requirements](ai/install/README.md#filesystem-boundaries)
 
-No npm publication is required.
+The tagged GitHub source supplies the package to `npx`. Package metadata keeps npm registry publication disabled.
 
-Tested on **macOS (Darwin arm64)** with **Node.js v20.19.3** and **npm 10.8.2**. Other OS/Node combinations were not tested.
+## Release note — A2.1 live filesystem qualification
+
+**DEFERRED — NOT CLOSED AS QUALIFIED.** APFS, ext4, XFS, and NTFS each remain **NOT QUALIFIED**. The read-only filesystem evidence capture, qualification contract, and trusted-runner verifier provide an offline foundation. Filesystem support claims require a separately authorized phase that establishes trusted runner evidence, selects the supported filesystems, and verifies each selected filesystem in its native environment.
 
 ## Install
 
@@ -40,17 +42,16 @@ npx --yes /path/to/agentic-dev-kit --target . --update
 
 or `node ai/install/bootstrap.mjs --target /path/to/your-app --update`. `--update` without `--target` exits **1**.
 
-### From GitHub (not yet available on origin)
+### From GitHub
 
-The intended command after `package.json` and `ai/install/cli.mjs` are on GitHub `main`:
+After the `v2.0.0` tag is available on GitHub, run the applicable command from the consumer repository.
 
 ```bash
-npx --yes github:islam-abdallah252/agentic-dev-kit --target .
+npx --yes github:islam-abdallah252/agentic-dev-kit#v2.0.0 --target .
+npx --yes github:islam-abdallah252/agentic-dev-kit#v2.0.0 --target . --update
 ```
 
-That live `github:` command was **not** successful against current origin `main`. Those package files are still local-only. Do not use it until they are pushed.
-
-`--yes` skips the npx confirmation prompt. `--target` is passed to the installer, not to npm.
+`--yes` skips the npx confirmation prompt. The installer receives `--target`.
 
 ### First-time example (tested local path)
 
@@ -86,7 +87,7 @@ Claude Code is not implemented in this version.
 - `.cursor/rules/` and `.cursor/agents/` generated from templates. Angular rules are written only when the matching **target** profile is active: `angular-typescript` → `angular-typescript.mdc`, `angular-html` → `ui-html.mdc`, `angular-scss` → `ui-scss.mdc`
 - a skeleton `ai/project/profile.json` only if that file is missing. `branch.base` is the target of `refs/remotes/origin/HEAD` when that ref exists; otherwise it is `unknown`. On reinstall, that field is updated only when it is exactly `unknown` and `origin/HEAD` now resolves. The current checkout is not used, and `main` is not a fallback.
 - a stub `ai/project/profile.md` only if that file is missing
-- `ai/install/conflict-report.json`
+- a migration report on stdout, with file publication to a vacant `ai/install/conflict-report.json` when the runtime supports it
 
 Without `--update`, it does not overwrite differing files. With `--update`, it replaces a managed file only when its bytes match the successful-install receipt or a supported official legacy baseline. Modified canonical instructions, Cursor adapters, and Codex adapters are preserved and reported as conflicts. `AGENTS.md` is region-owned: the managed region stays kit-owned, and the project region is preserved verbatim. An edited managed region, broken markers, or an unmarked file that fails eligibility still conflict; project-only edits do not. Extra target files are never deleted. It does not copy a source profile, modify application source or the consumer `package.json`, or commit.
 
@@ -126,10 +127,16 @@ Re-running generation after you edit the profile exits **2** and leaves the file
 
 Run the installer again after adding `angular-typescript`, `angular-html`, or `angular-scss` if you want the matching Cursor rule written from `ai/templates/cursor/`.
 
-Optional Cursor branch-guard hook (separate from install), from the consumer repository after the kit is present:
+Optional Cursor branch-guard hook, from the consumer repository after install:
 
 ```bash
 node ai/install/bootstrap.mjs --materialize-cursor
+```
+
+The tagged package can also materialize the hook.
+
+```bash
+npx --yes github:islam-abdallah252/agentic-dev-kit#v2.0.0 --materialize-cursor
 ```
 
 That command is opt-in. It merges fail-closed hook entries and does not delete other hook commands.
@@ -138,13 +145,15 @@ Full installer contract: `ai/install/README.md` and `ai/install/QUICKSTART.md`. 
 
 ## Conflicts
 
-If a destination file already exists and its bytes differ, a normal install leaves it unchanged, writes `ai/install/conflict-report.json`, and exits **3**. It never overwrites or auto-merges a user-owned full file. Other managed files still use that strict full-file conflict detection. `AGENTS.md` is the exception: without `--update`, a valid customized file is preserved and is not a conflict so missing kit files can still install; with `--update`, an owned managed region may be refreshed while the project region stays byte-identical.
+If a destination file already exists and its bytes differ, a normal install leaves it unchanged, reports the conflict in the JSON on stdout, and exits **3**. It never overwrites or auto-merges a user-owned full file. Other managed files still use that strict full-file conflict detection. `AGENTS.md` is the exception: without `--update`, a valid customized file is preserved and is not a conflict so missing kit files can still install; with `--update`, an owned managed region may be refreshed while the project region stays byte-identical.
 
-With `--update`, all conflicts and readable destination errors are found before apply. A conflict prevents every planned migration change. Apply failures restore backups, and a later run recovers an interrupted transaction from its journal before retrying. Version and workflow capabilities activate only after the other files apply successfully.
+With `--update`, a conflict found during preflight prevents every planned migration change. The installer attempts rollback on apply failure. A later run checks for an interrupted transaction before planning a new update. Ambiguous recovery preserves available evidence and requires reconciliation. Version and workflow capabilities activate only after the other files apply successfully.
 
 Validation requires the `AGENTS.md` managed region to point at `ai/README.md`, `ai/core/lifecycle.md`, and Single-agent fallback when region markers are present. That phrase check is validation, not a separate installer conflict for a still-owned managed region. If the installer reports an `AGENTS.md` conflict (managed-region tampering, malformed markers, or unmarked-file eligibility failure), merge that file by hand before `node ai/validate.mjs` can pass. Project-only text is not a conflict.
 
-Exit **4** means preflight, apply, rollback, or recovery failed. The migration report gives the recovery status and manual actions; a successful rollback keeps the previous working configuration.
+Exit **4** means preflight, apply, rollback, or recovery failed. The current JSON output gives the recovery status and manual actions. A successful rollback keeps the previous working configuration.
+
+The installer publishes the JSON migration result to `ai/install/conflict-report.json` when the path is vacant and safe publication is available. The CLI keeps the migration exit code if report publication fails, emits a warning, and includes the persistence error in the JSON on stdout.
 
 Exit **1** means the command was invoked without `--target` (or `--materialize-cursor`), with `--update` and no `--target`, with `--source`, or on Node.js older than 18.
 
@@ -157,7 +166,7 @@ node ai/validate.mjs
 node ai/validate.mjs --self-test
 ```
 
-`--self-test` writes fixtures under the system temp directory and deletes them when finished.
+`--self-test` requires a kit source Git checkout with the historical upgrade commits. It creates disposable fixtures under the system temp directory.
 
 ## Current limitations
 
@@ -168,7 +177,6 @@ node ai/validate.mjs --self-test
 - Commit and push approval remain agent policy, not Git hooks.
 - There is no license file yet.
 - An `AGENTS.md` with a tampered managed region or broken markers stays in place as an installer conflict until it is merged by hand. Validation fails until the managed instructions point at `ai/README.md`, `ai/core/lifecycle.md`, and Single-agent fallback.
-- Live `npx --yes github:islam-abdallah252/agentic-dev-kit` is not usable until `package.json` and `ai/install/cli.mjs` are on origin `main`. Use a local clone until then.
 
 ## Authority
 

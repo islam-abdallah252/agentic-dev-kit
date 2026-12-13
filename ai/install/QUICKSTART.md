@@ -1,8 +1,16 @@
 # Install into another repository
 
-Bootstrap reports conflicts before applying an update and attempts rollback on apply failure. After success, inspect `ai/install/conflict-report.json` for the previous/new versions, added/updated/preserved files, conflicts, migration status, and manual actions. Missing `workflowCapabilities` means the project remains on its legacy workflow until a successful update.
+Bootstrap reports conflicts before applying an update and attempts rollback on apply failure. The JSON on stdout gives the current versions, file changes, conflicts, migration status, manual actions, and report persistence status. A report file is published at `ai/install/conflict-report.json` only when the runtime can publish it safely and the path is vacant. Missing `workflowCapabilities` means the project remains on its legacy workflow until a successful update.
 
-From a repository that already contains this system:
+In a Git target, verify the [runtime exclusions](README.md#runtime-files-and-git-tracking) before running bootstrap or materializing Cursor hooks. Review any runtime file already tracked by Git.
+
+Use Node.js 18 or later. The GitHub commands also require Git, GitHub access, and `npx` from npm 7 or later. Once the `v2.0.0` tag is available, run this from the target repository.
+
+```bash
+npx --yes github:islam-abdallah252/agentic-dev-kit#v2.0.0 --target .
+```
+
+For a local install, use a checkout of the ADK source at the release tag as the installer source.
 
 ```bash
 node ai/install/bootstrap.mjs --target /path/to/other-repo
@@ -30,6 +38,12 @@ node ai/install/bootstrap.mjs --materialize-cursor
 
 That command is opt-in. It merges fail-closed hook entries and does not delete other hook commands.
 
+The tagged package can also materialize the hook from the target repository.
+
+```bash
+npx --yes github:islam-abdallah252/agentic-dev-kit#v2.0.0 --materialize-cursor
+```
+
 ## Conflicts
 
 Bootstrap plans the copy before it writes managed files. Exit code 3 means at least one conflict. No planned file is applied, and the previous configuration stays in place. Bootstrap does not overwrite a conflicting file.
@@ -46,11 +60,11 @@ Bootstrap plans the copy before it writes managed files. Exit code 3 means at le
 - Unmarked customized eligibility (preserve without `--update`, or migrate with `--update`) requires the three mandatory phrases anywhere in the file, no NUL bytes, and a shared policy length of at most 6000 characters. Policy length counts CRLF and LF the same. `--update` composes the kit managed region around those exact bytes. If the composed file would exceed the policy length, the result is a conflict. The installer does not truncate the local file. Installer and validator share that length policy.
 - A differing `.cursor/**`, `ai/core/**`, `ai/agents/**`, `.codex/**`, or any other managed file still blocks the whole run. A valid `AGENTS.md` does not bypass those conflicts.
 
-`ai/install/managed-state.json` stores the full-file SHA-256 of the `AGENTS.md` left on disk after a successful run. It stores `agentsMd: { managedHash, projectHash, format: "regions-v1" }` only when the on-disk file is parseable as regions-v1. A preserved unmarked customized or official file keeps the full-file hash and omits `agentsMd` until a later `--update` writes marked regions. The next `--update` conflicts if the managed hash drifts and does not conflict if only the project hash drifts. A case that keeps the whole current file as the project region records the composed file, not the kit stub alone.
+`ai/install/managed-state.json` stores the full-file SHA-256 of the `AGENTS.md` left on disk after a successful run. It stores `agentsMd: { managedHash, projectHash, format: "regions-v1" }` only when the on-disk file is parseable as regions-v1. A preserved unmarked customized or official file keeps the full-file hash and omits `agentsMd` until a later `--update` writes marked regions. The next `--update` conflicts if the managed hash drifts and does not conflict if only the project hash drifts. When the whole original file becomes the project region, the receipt hashes the composed file. Receipt hashes authorize replacement only in the checkout that generated the receipt. Older unbound or copied receipts require independent ownership evidence.
 
-Exit code 4 means preflight, apply, rollback, or recovery failed. Apply writes `ai/install/update-journal.json` and file backups before replacing anything. Ordinary updates leave obsolete files alone. Rollback on failure or interrupted recovery on the next run may remove transaction-created files that still match installer contents.
+Exit code 4 means locking, preflight, apply, rollback, or recovery failed. The installer records intent in `ai/install/update-journal.json` before moving managed destinations and retains displaced files in `.adk-transactions/`. Version 3 rollback uses staged file identity to verify transaction ownership, then restores originals only into vacant paths. Legacy recovery requires manual reconciliation when the original state cannot be verified or an earlier rollback capture remains. Ordinary updates leave obsolete files alone.
 
-If ownership is uncertain or a required backup is missing, recovery stops and retains the journal and available temporary backups. Pause use of the workflow. Save subsequent local edits, journal and backups separately. Inspect `ai/install/conflict-report.json` and follow **Interrupted updates** in `ai/install/README.md` to reconcile affected paths before retrying.
+The lock serializes installers. Independent editors can still save while an update runs, and a destination can be briefly absent. Avoid editing the target during updates. If the lock remains after an interruption, verify that its owner terminated and follow the stale-lock procedure in `ai/install/README.md` before retrying. For an ambiguous transaction, preserve the local edits, active journal, and holding files separately. Use the installer output and migration report to identify paths that need reconciliation.
 
 ## Updates
 
@@ -59,16 +73,16 @@ Normal reinstall copies missing files, skips identical files, and reports differ
 To apply a newer kit to an existing install:
 
 ```bash
-npx --yes github:islam-abdallah252/agentic-dev-kit --target . --update
+npx --yes github:islam-abdallah252/agentic-dev-kit#v2.0.0 --target . --update
 ```
 
-or, from a local clone:
+or, from a local ADK source checkout at the release tag:
 
 ```bash
 node ai/install/bootstrap.mjs --target /path/to/your-app --update
 ```
 
-`--target` is required. `--update` replaces verified-unmodified managed files, refreshes an owned `AGENTS.md` managed region while preserving the project region, and copies missing files. Modified instructions or adapters other than that project region stay conflicts. Extra target files and the consumer `package.json` are never modified. Version and workflow capabilities activate last. Exit 3 applies no planned changes. For exit 4, inspect the migration report and follow its manual actions before retrying.
+`--target` is required. `--update` replaces verified-unmodified managed files, refreshes an owned `AGENTS.md` managed region while preserving the project region, and copies missing files. Modified instructions or adapters other than that project region stay conflicts. Extra target files and the consumer `package.json` are never modified. Version and workflow capabilities activate last. Exit 3 applies no planned changes. For exit 4, follow the manual actions in the current JSON output before retrying.
 
 Commit approval, push approval, and profile edits stay manual. Bootstrap does not commit.
 
@@ -76,6 +90,8 @@ Commit approval, push approval, and profile edits stay manual. Bootstrap does no
 
 - No Claude Code adapter.
 - Removed upstream kit files are reported in `obsolete` and must be deleted by hand.
+- The installer requires local POSIX ownership and permission enforcement, same-device transaction paths, and hard-link publication. Windows fails the current installer runtime checks. Network and synchronized folders are unsupported for concurrent-update guarantees. Updates apply one file at a time, so readers can observe a partially applied update. A2.1 live qualification is **DEFERRED — NOT CLOSED AS QUALIFIED**. APFS, ext4, XFS, and NTFS each remain **NOT QUALIFIED**. Use `node ai/install/filesystem-evidence.mjs --target .` for read-only observations. See `ai/install/filesystem-evidence.md`.
+- Report file publication requires Linux procfs and a Node.js runtime with `fs.statfsSync` (available starting in Node.js 18.15.0 on the Node 18 line). Use stdout for the current report on other runtimes or when the report path is occupied.
 - Cursor file-scoped globs assume `src/**` for Angular templates.
 - The branch guard is Cursor-hook specific (`CURSOR_PROJECT_DIR` or cwd) and must be materialized separately with `--materialize-cursor`.
 - Commit and push approval remain agent policy, not Git hooks.

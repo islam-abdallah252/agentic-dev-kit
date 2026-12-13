@@ -65,10 +65,11 @@ The operator supplies the story and the checkout evidence. The same chat runs th
 1. The operator pastes the story, or the ticket text when a URL or ID is present. The chat does not open a tracker.
 2. The chat reads the profile. When `branch.base` is unknown, it stops and asks.
 3. The chat proposes the branch name from `ai/core/issue-tracker.md`. The operator creates it and pastes the output of `git branch --show-current` and `git status -sb`. The chat does not claim the branch exists until that output is in the chat.
-4. The operator attaches the source files for the task. The Implementer phase proposes the edit. The operator applies it and pastes the diff.
-5. The Code Reviewer phase reviews that pasted diff.
-6. The Test Engineer phase names the commands listed in the profile. The operator runs them in the consumer checkout and pastes each command, its exit code, and the relevant output.
-7. The chat writes the report required by `ai/core/lifecycle.md`, then prepares a commit proposal from `ai/rules/git-and-delivery.md`. The operator stages and commits after approval. The chat does not claim that Git ran.
+4. Select the workflow from the installed profile using `ai/core/lifecycle.md`. For missing or empty `workflowCapabilities`, follow its legacy sequence. With `handoff-v1`, use the passing Investigation Report before implementation. Apply `ai/core/verification-gates.md` when both capabilities are enabled.
+5. For capability-enabled handoffs, the operator attaches the actual task state and prior reports. Validate each required artifact against `ai/core/handoff-contract.md` before the next phase. Missing or invalid required input blocks progression.
+6. The operator attaches the relevant source files, applies the Implementer phase's proposed change, and supplies the actual Git diff. In the Code Reviewer phase, independently inspect the diff and relevant source. After review passes, the Test Engineer owns authoritative verification. The operator runs the selected profile commands in the checkout and supplies the exact commands, exit codes, and relevant output.
+7. Use the conditional UI Reviewer phase when the active workflow calls for it. The operator supplies rendered evidence and any required comparison references. Apply the lifecycle's evidence and status rules when the required evidence is unavailable.
+8. The chat acts as parent orchestrator for final verification against the active workflow and writes the required report from `ai/core/lifecycle.md`. Follow `ai/rules/git-and-delivery.md` for any applicable commit proposal. The operator handles authorized Git actions and supplies execution evidence.
 
 ## Limitations
 

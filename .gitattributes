@@ -1,0 +1,5 @@
+# Keep development evidence and fixtures out of GitHub source archives.
+/.backup export-ignore
+/.qa export-ignore
+/qualification export-ignore
+/test export-ignore
