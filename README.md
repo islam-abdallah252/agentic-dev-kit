@@ -1,6 +1,8 @@
 # Agentic Dev Kit
 
-Portable engineering instructions for AI coding tools. Core version: **2.0.0**.
+Portable engineering instructions for AI coding tools. Core version: **2.1.0**.
+
+Release history: see `CHANGELOG.md`.
 
 This repository is the standalone source of the `ai/` system. It is not an application. Consumer projects keep their own `ai/project/profile.json` and must never receive this kit’s (nonexistent) product configuration, because the kit ships no populated profile.
 
