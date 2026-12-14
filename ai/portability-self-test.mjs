@@ -19,6 +19,12 @@ import {
   parseAgentsRegions,
   splitOfficialAgents,
 } from './lib/agents-md.mjs';
+import {
+  hashMatchesOwnership,
+  normalizeEolForOwnership,
+  ownershipDigest,
+  sha256 as ownershipSha256,
+} from './lib/ownership-digest.mjs';
 import { discover } from './discovery/discover.mjs';
 import { generateProfile } from './discovery/generate-profile.mjs';
 import { detectTargetBaseBranch, install } from './install/bootstrap.mjs';
@@ -2736,6 +2742,523 @@ export function runPortabilitySelfTest(sourceRoot) {
       missingVersionRun.stderr.includes('Bootstrap failed (exit 4): ai/CORE_VERSION'),
       true
     );
+
+    // --- ADK v2.1.1 legacy ownership recovery (disposable fixtures) ---
+    const V200_COMMIT = 'd5aa3641b51ef62439109d719cdf4c8198776b54';
+    const baselinesDoc = JSON.parse(
+      fs.readFileSync(path.join(sourceRoot, 'ai', 'install', 'legacy-baselines.json'), 'utf8')
+    );
+    const v200Baseline = baselinesDoc.versions['2.0.0'];
+    check('v200-baseline-present', Boolean(v200Baseline && v200Baseline.files), true);
+    check('v200-baseline-commit', v200Baseline?.sourceCommit, V200_COMMIT);
+    check('v200-baseline-file-count', Object.keys(v200Baseline?.files ?? {}).length >= 80, true);
+
+    const peel = git(sourceRoot, ['rev-parse', 'v2.0.0^{commit}']);
+    check('v200-tag-peel', peel.status === 0 && peel.stdout.trim(), V200_COMMIT);
+
+    const generator = spawnSync(
+      process.execPath,
+      [
+        path.join(sourceRoot, 'ai', 'install', 'generate-legacy-baseline.mjs'),
+        '--version',
+        '2.0.0',
+        '--tag',
+        'v2.0.0',
+        '--expect-commit',
+        V200_COMMIT,
+      ],
+      { cwd: sourceRoot, encoding: 'utf8' }
+    );
+    check('v200-generator-exit', generator.status, 0);
+    check(
+      'v200-generator-prints-commit',
+      generator.stdout.includes('resolvedCommit=' + V200_COMMIT),
+      true
+    );
+    const generatedCountMatch = generator.stdout.match(/generatedFileCount=(\d+)/);
+    check(
+      'v200-generator-count-matches-checked-in',
+      Number(generatedCountMatch?.[1] ?? -1),
+      Object.keys(v200Baseline.files).length
+    );
+    let generatedFragment = null;
+    try {
+      const jsonStart = generator.stdout.indexOf('{');
+      generatedFragment = JSON.parse(generator.stdout.slice(jsonStart))['2.0.0'];
+    } catch {
+      generatedFragment = null;
+    }
+    check('v200-generator-json-parses', Boolean(generatedFragment?.files), true);
+    check(
+      'v200-generator-digests-match-checked-in',
+      Boolean(generatedFragment) &&
+        JSON.stringify(generatedFragment.files) === JSON.stringify(v200Baseline.files),
+      true
+    );
+    const headBaselines = git(sourceRoot, ['show', 'HEAD:ai/install/legacy-baselines.json']);
+    let headBaselineObj = null;
+    try {
+      headBaselineObj = JSON.parse(headBaselines.stdout);
+    } catch {
+      headBaselineObj = null;
+    }
+    check(
+      'baseline-1-2-0-files-unchanged-vs-head',
+      Boolean(headBaselineObj) &&
+        JSON.stringify(baselinesDoc.versions['1.2.0']) ===
+          JSON.stringify(headBaselineObj.versions['1.2.0']),
+      true
+    );
+    check(
+      'baseline-1-3-0-files-unchanged-vs-head',
+      Boolean(headBaselineObj) &&
+        JSON.stringify(baselinesDoc.versions['1.3.0']) ===
+          JSON.stringify(headBaselineObj.versions['1.3.0']),
+      true
+    );
+
+    function toCrlf(buf) {
+      const bytes = [];
+      for (let index = 0; index < buf.length; index += 1) {
+        if (buf[index] === 0x0a && (index === 0 || buf[index - 1] !== 0x0d)) {
+          bytes.push(0x0d, 0x0a);
+        } else {
+          bytes.push(buf[index]);
+        }
+      }
+      return Buffer.from(bytes);
+    }
+
+    function materializeV200Consumer(
+      targetRoot,
+      { crlf = false, omit = [], mutate = null, expectReceipt = false } = {}
+    ) {
+      fs.mkdirSync(targetRoot, { recursive: true });
+      write(targetRoot, 'package.json', JSON.stringify({ name: 'v200-recovery-consumer' }) + '\n');
+      for (const relative of Object.keys(v200Baseline.files)) {
+        if (omit.includes(relative)) continue;
+        const shown = gitBytes(sourceRoot, ['show', V200_COMMIT + ':' + relative]);
+        if (shown.status !== 0) {
+          // Cursor destinations are generated from templates in the baseline map.
+          const cursorTemplates = {
+            '.cursor/rules/project-context.mdc': 'ai/templates/cursor/rules/project-context.mdc',
+            '.cursor/rules/jira-and-branch-workflow.mdc': 'ai/templates/cursor/rules/jira-and-branch-workflow.mdc',
+            '.cursor/rules/git-and-delivery.mdc': 'ai/templates/cursor/rules/git-and-delivery.mdc',
+            '.cursor/rules/minimal-implementation.mdc': 'ai/templates/cursor/rules/minimal-implementation.mdc',
+            '.cursor/rules/multi-agent-development-workflow.mdc':
+              'ai/templates/cursor/rules/multi-agent-development-workflow.mdc',
+            '.cursor/rules/testing-and-quality.mdc': 'ai/templates/cursor/rules/testing-and-quality.mdc',
+            '.cursor/rules/angular-typescript.mdc': 'ai/templates/cursor/rules/angular-typescript.mdc',
+            '.cursor/rules/ui-html.mdc': 'ai/templates/cursor/rules/ui-html.mdc',
+            '.cursor/rules/ui-scss.mdc': 'ai/templates/cursor/rules/ui-scss.mdc',
+            '.cursor/agents/implementer.md': 'ai/templates/cursor/agents/implementer.md',
+            '.cursor/agents/code-reviewer.md': 'ai/templates/cursor/agents/code-reviewer.md',
+            '.cursor/agents/test-engineer.md': 'ai/templates/cursor/agents/test-engineer.md',
+            '.cursor/agents/task-investigator.md': 'ai/templates/cursor/agents/task-investigator.md',
+            '.cursor/agents/ui-reviewer.md': 'ai/templates/cursor/agents/ui-reviewer.md',
+          };
+          const fromRel = cursorTemplates[relative];
+          if (!fromRel) throw new Error('unable to materialize ' + relative);
+          const template = gitBytes(sourceRoot, ['show', V200_COMMIT + ':' + fromRel]);
+          if (template.status !== 0) throw new Error('unable to materialize template for ' + relative);
+          write(targetRoot, relative, crlf ? toCrlf(template.stdout) : template.stdout);
+          continue;
+        }
+        write(targetRoot, relative, crlf ? toCrlf(shown.stdout) : shown.stdout);
+      }
+      write(
+        targetRoot,
+        'ai/project/profile.json',
+        JSON.stringify(
+          {
+            coreVersion: '2.0.0',
+            workflowCapabilities: ['handoff-v1', 'verification-gates-v1'],
+            project: { name: 'v200-recovery' },
+            branch: { base: 'unknown' },
+            activeProfiles: [],
+          },
+          null,
+          2
+        ) + '\n'
+      );
+      write(targetRoot, 'ai/project/profile.md', '# Profile\n');
+      if (mutate) mutate(targetRoot);
+      check(
+        'v200-fixture-receipt-' + path.basename(targetRoot),
+        fs.existsSync(path.join(targetRoot, 'ai', 'install', 'managed-state.json')),
+        expectReceipt
+      );
+    }
+
+    function snapshotTree(root) {
+      const out = new Map();
+      function walk(relative) {
+        const absolute = path.join(root, relative);
+        if (!fs.existsSync(absolute)) return;
+        const stat = fs.statSync(absolute);
+        if (stat.isDirectory()) {
+          for (const name of fs.readdirSync(absolute).sort()) {
+            walk(relative ? relative + '/' + name : name);
+          }
+          return;
+        }
+        out.set(relative.replace(/\\/g, '/'), fs.readFileSync(absolute));
+      }
+      walk('');
+      return out;
+    }
+
+    function treesEqual(left, right, { ignore = [] } = {}) {
+      const ignored = new Set(ignore);
+      const leftKeys = [...left.keys()].filter((key) => !ignored.has(key)).sort();
+      const rightKeys = [...right.keys()].filter((key) => !ignored.has(key)).sort();
+      if (leftKeys.length !== rightKeys.length) return false;
+      for (let index = 0; index < leftKeys.length; index += 1) {
+        if (leftKeys[index] !== rightKeys[index]) return false;
+        if (!left.get(leftKeys[index]).equals(right.get(rightKeys[index]))) return false;
+      }
+      return true;
+    }
+
+    const conflictReportOnly = ['ai/install/conflict-report.json'];
+
+    // Ownership digest unit checks
+    const lfSample = Buffer.from('alpha\nbeta\n');
+    const crlfSample = Buffer.from('alpha\r\nbeta\r\n');
+    const loneCr = Buffer.from('alpha\rbeta\n');
+    const withBom = Buffer.from('\uFEFFkeep\n');
+    const trailingSpaces = Buffer.from('line   \n');
+    const tabsAndSpaces = Buffer.from('a\tb  c\n');
+    const withNul = Buffer.from([0x61, 0x00, 0x62, 0x0d, 0x0a, 0x63]);
+    check(
+      'ownership-digest-crlf-matches-lf',
+      ownershipDigest(crlfSample) === ownershipDigest(lfSample),
+      true
+    );
+    check(
+      'ownership-digest-lone-cr-not-normalized',
+      normalizeEolForOwnership(loneCr).equals(loneCr),
+      true
+    );
+    check(
+      'ownership-digest-preserves-bom',
+      normalizeEolForOwnership(withBom).equals(withBom),
+      true
+    );
+    check(
+      'ownership-digest-preserves-trailing-spaces',
+      normalizeEolForOwnership(trailingSpaces).equals(trailingSpaces),
+      true
+    );
+    check(
+      'ownership-digest-preserves-tabs-and-spaces',
+      normalizeEolForOwnership(tabsAndSpaces).equals(tabsAndSpaces),
+      true
+    );
+    check(
+      'ownership-digest-nul-exact-only',
+      ownershipDigest(withNul) === ownershipSha256(withNul) &&
+        normalizeEolForOwnership(withNul).equals(withNul),
+      true
+    );
+    check(
+      'ownership-dual-match-accepts-exact-or-digest',
+      hashMatchesOwnership([ownershipSha256(lfSample)], crlfSample) &&
+        hashMatchesOwnership([ownershipDigest(lfSample)], crlfSample),
+      true
+    );
+    check(
+      'ownership-rejects-semantic-drift',
+      hashMatchesOwnership([ownershipDigest(lfSample)], Buffer.from('alpha\nBETA\n')),
+      false
+    );
+
+    // 1) Exact official v2.0.0 without receipt
+    const exactRoot = path.join(parent, 'v200-exact');
+    materializeV200Consumer(exactRoot);
+    const exactUpdate = install({ sourceRoot, targetRoot: exactRoot, update: true });
+    check('v200-exact-update-status', exactUpdate.migrationStatus, 'succeeded');
+    check('v200-exact-previous', exactUpdate.previousInstalledVersion, '2.0.0');
+    check('v200-exact-new', exactUpdate.newInstalledVersion, kitVersion);
+    const exactProfile = JSON.parse(fs.readFileSync(path.join(exactRoot, 'ai', 'project', 'profile.json'), 'utf8'));
+    check('v200-exact-core-version', exactProfile.coreVersion, kitVersion);
+    check(
+      'v200-exact-default-capabilities',
+      JSON.stringify(exactProfile.workflowCapabilities),
+      JSON.stringify(['handoff-v1', 'verification-gates-v1', 'agent-registry-v1'])
+    );
+    check(
+      'v200-exact-no-opt-in-caps',
+      exactProfile.workflowCapabilities.includes('orchestration-engine-v1') ||
+        exactProfile.workflowCapabilities.includes('handoff-integrity-v1') ||
+        exactProfile.workflowCapabilities.includes('model-routing-v1') ||
+        exactProfile.workflowCapabilities.includes('dynamic-escalation-v1') ||
+        exactProfile.workflowCapabilities.includes('context-optimization-v1'),
+      false
+    );
+    check(
+      'v200-exact-receipt-minted',
+      fs.existsSync(path.join(exactRoot, 'ai', 'install', 'managed-state.json')),
+      true
+    );
+
+    // 2) CRLF-only variant without receipt
+    const v200CrlfRoot = path.join(parent, 'v200-crlf');
+    materializeV200Consumer(v200CrlfRoot, { crlf: true });
+    const v200CrlfUpdate = install({ sourceRoot, targetRoot: v200CrlfRoot, update: true });
+    check('v200-crlf-update-status', v200CrlfUpdate.migrationStatus, 'succeeded');
+    check('v200-crlf-previous', v200CrlfUpdate.previousInstalledVersion, '2.0.0');
+    check(
+      'v200-crlf-receipt-minted',
+      fs.existsSync(path.join(v200CrlfRoot, 'ai', 'install', 'managed-state.json')),
+      true
+    );
+
+    // 3) Formatting-only drift conflicts
+    const formatRoot = path.join(parent, 'v200-format');
+    materializeV200Consumer(formatRoot, {
+      mutate(root) {
+        const file = path.join(root, 'ai', 'core', 'lifecycle.md');
+        const original = fs.readFileSync(file, 'utf8');
+        fs.writeFileSync(file, original.replace('Development lifecycle', 'Development  lifecycle'));
+      },
+    });
+    const formatBefore = snapshotTree(formatRoot);
+    const formatUpdate = install({ sourceRoot, targetRoot: formatRoot, update: true });
+    check('v200-format-conflicts', formatUpdate.migrationStatus, 'conflicts');
+    check(
+      'v200-format-lists-lifecycle',
+      formatUpdate.conflicts.includes('ai/core/lifecycle.md'),
+      true
+    );
+    check(
+      'v200-format-tree-unchanged',
+      treesEqual(formatBefore, snapshotTree(formatRoot), { ignore: conflictReportOnly }),
+      true
+    );
+    check(
+      'v200-format-no-receipt',
+      fs.existsSync(path.join(formatRoot, 'ai', 'install', 'managed-state.json')),
+      false
+    );
+
+    // 4) Semantic modification conflicts
+    const semanticRoot = path.join(parent, 'v200-semantic');
+    materializeV200Consumer(semanticRoot, {
+      mutate(root) {
+        const file = path.join(root, 'ai', 'rules', 'minimal-implementation.md');
+        fs.writeFileSync(file, fs.readFileSync(file, 'utf8') + '\n\nConsumer changed behavior contract.\n');
+      },
+    });
+    const semanticBefore = snapshotTree(semanticRoot);
+    const semanticUpdate = install({ sourceRoot, targetRoot: semanticRoot, update: true });
+    check('v200-semantic-conflicts', semanticUpdate.migrationStatus, 'conflicts');
+    check(
+      'v200-semantic-lists-rule',
+      semanticUpdate.conflicts.includes('ai/rules/minimal-implementation.md'),
+      true
+    );
+    check(
+      'v200-semantic-tree-unchanged',
+      treesEqual(semanticBefore, snapshotTree(semanticRoot), { ignore: conflictReportOnly }),
+      true
+    );
+
+    // 5) Missing managed file is added
+    const missingRoot = path.join(parent, 'v200-missing');
+    materializeV200Consumer(missingRoot, { omit: ['ai/core/evidence.md'] });
+    check(
+      'v200-missing-absent-before',
+      fs.existsSync(path.join(missingRoot, 'ai', 'core', 'evidence.md')),
+      false
+    );
+    const missingUpdate = install({ sourceRoot, targetRoot: missingRoot, update: true });
+    check('v200-missing-update-status', missingUpdate.migrationStatus, 'succeeded');
+    check(
+      'v200-missing-adds-evidence',
+      fs.existsSync(path.join(missingRoot, 'ai', 'core', 'evidence.md')),
+      true
+    );
+
+    // 6) Extra consumer-owned file remains untouched
+    const extraRoot = path.join(parent, 'v200-extra');
+    const extraRelative = '.agentic/tasks/VDX-3032/note.md';
+    const extraBytes = Buffer.from('consumer task evidence must stay\n');
+    materializeV200Consumer(extraRoot, {
+      mutate(root) {
+        write(root, extraRelative, extraBytes);
+      },
+    });
+    const extraUpdate = install({ sourceRoot, targetRoot: extraRoot, update: true });
+    check('v200-extra-update-status', extraUpdate.migrationStatus, 'succeeded');
+    check(
+      'v200-extra-task-untouched',
+      fs.readFileSync(path.join(extraRoot, extraRelative)).equals(extraBytes),
+      true
+    );
+
+    // 7) AGENTS managed-region EOL drift updates; project preserved
+    const agentsEolRoot = path.join(parent, 'v200-agents-eol');
+    let agentsEolBeforeProject = null;
+    materializeV200Consumer(agentsEolRoot, {
+      mutate(root) {
+        const current = fs.readFileSync(path.join(root, 'AGENTS.md'));
+        const parsed = parseAgentsRegions(current);
+        agentsEolBeforeProject = Buffer.from(parsed.project);
+        const manual = Buffer.concat([
+          Buffer.from(AGENTS_MANAGED_BEGIN),
+          toCrlf(parsed.managed),
+          Buffer.from(AGENTS_MANAGED_END),
+          Buffer.from('\n\n'),
+          Buffer.from(AGENTS_PROJECT_BEGIN),
+          parsed.project,
+          Buffer.from(AGENTS_PROJECT_END),
+          Buffer.from('\n'),
+        ]);
+        write(root, 'AGENTS.md', manual);
+      },
+    });
+    const agentsEolUpdate = install({ sourceRoot, targetRoot: agentsEolRoot, update: true });
+    check('v200-agents-eol-status', agentsEolUpdate.migrationStatus, 'succeeded');
+    const agentsEolAfter = parseAgentsRegions(fs.readFileSync(path.join(agentsEolRoot, 'AGENTS.md')));
+    check(
+      'v200-agents-eol-project-byte-identical',
+      Boolean(agentsEolBeforeProject) && agentsEolAfter.project.equals(agentsEolBeforeProject),
+      true
+    );
+
+    // 8) AGENTS project-region-only modification preserved
+    const agentsProjectRoot = path.join(parent, 'v200-agents-project');
+    const projectOnly = Buffer.from('\nConsumer project notes with CRLF line.\r\nKeep exact bytes.\n');
+    materializeV200Consumer(agentsProjectRoot, {
+      mutate(root) {
+        const current = fs.readFileSync(path.join(root, 'AGENTS.md'));
+        const parsed = parseAgentsRegions(current);
+        write(root, 'AGENTS.md', composeAgentsFile(current, projectOnly));
+        check(
+          'v200-agents-project-setup-preserves-managed',
+          parseAgentsRegions(fs.readFileSync(path.join(root, 'AGENTS.md'))).managed.equals(parsed.managed),
+          true
+        );
+      },
+    });
+    const agentsProjectUpdate = install({ sourceRoot, targetRoot: agentsProjectRoot, update: true });
+    check('v200-agents-project-status', agentsProjectUpdate.migrationStatus, 'succeeded');
+    check(
+      'v200-agents-project-preserved',
+      parseAgentsRegions(fs.readFileSync(path.join(agentsProjectRoot, 'AGENTS.md'))).project.equals(
+        projectOnly
+      ),
+      true
+    );
+
+    // 9) Mixed managed/project: managed refreshes, project preserved
+    const agentsMixedRoot = path.join(parent, 'v200-agents-mixed');
+    const mixedProject = Buffer.from('\nMixed project region.\n');
+    materializeV200Consumer(agentsMixedRoot, {
+      mutate(root) {
+        const current = fs.readFileSync(path.join(root, 'AGENTS.md'));
+        write(root, 'AGENTS.md', composeAgentsFile(current, mixedProject));
+      },
+    });
+    const agentsMixedUpdate = install({ sourceRoot, targetRoot: agentsMixedRoot, update: true });
+    check('v200-agents-mixed-status', agentsMixedUpdate.migrationStatus, 'succeeded');
+    const mixedAfter = parseAgentsRegions(fs.readFileSync(path.join(agentsMixedRoot, 'AGENTS.md')));
+    check('v200-agents-mixed-project-preserved', mixedAfter.project.equals(mixedProject), true);
+    check(
+      'v200-agents-mixed-managed-matches-kit',
+      ownershipDigest(mixedAfter.managed) ===
+        ownershipDigest(parseAgentsRegions(fs.readFileSync(path.join(sourceRoot, 'AGENTS.md'))).managed),
+      true
+    );
+
+    // Regression: full-file ownership alone must not authorize replacing a marked
+    // mixed managed/project AGENTS.md (planAgentsMd must stay region-scoped).
+    const agentsFullFileRoot = path.join(parent, 'v200-agents-fullfile');
+    let agentsFullFileTampered = null;
+    materializeV200Consumer(agentsFullFileRoot, {
+      expectReceipt: true,
+      mutate(root) {
+        const current = fs.readFileSync(path.join(root, 'AGENTS.md'));
+        const parsed = parseAgentsRegions(current);
+        const tamperedManaged = Buffer.concat([parsed.managed, Buffer.from('\nTAMPER\n')]);
+        agentsFullFileTampered = Buffer.concat([
+          Buffer.from(AGENTS_MANAGED_BEGIN),
+          tamperedManaged,
+          Buffer.from(AGENTS_MANAGED_END + '\n\n' + AGENTS_PROJECT_BEGIN),
+          parsed.project,
+          Buffer.from(AGENTS_PROJECT_END + '\n'),
+        ]);
+        write(root, 'AGENTS.md', agentsFullFileTampered);
+        // Forge a receipt-like ownership map that only attests the full current file.
+        write(
+          root,
+          'ai/install/managed-state.json',
+          JSON.stringify(
+            {
+              installedVersion: '2.0.0',
+              workflowCapabilities: ['handoff-v1', 'verification-gates-v1'],
+              files: { 'AGENTS.md': ownershipSha256(agentsFullFileTampered) },
+            },
+            null,
+            2
+          ) + '\n'
+        );
+      },
+    });
+    const agentsFullFileBefore = snapshotTree(agentsFullFileRoot);
+    const agentsFullFileUpdate = install({ sourceRoot, targetRoot: agentsFullFileRoot, update: true });
+    check('v200-agents-fullfile-conflicts', agentsFullFileUpdate.conflicts.includes('AGENTS.md'), true);
+    check(
+      'v200-agents-fullfile-tree-frozen',
+      treesEqual(agentsFullFileBefore, snapshotTree(agentsFullFileRoot), { ignore: conflictReportOnly }),
+      true
+    );
+    check(
+      'v200-agents-fullfile-agents-unchanged',
+      fs.readFileSync(path.join(agentsFullFileRoot, 'AGENTS.md')).equals(agentsFullFileTampered),
+      true
+    );
+
+    // 10) Happy path: exact fixture already exercised full success; lock release identity
+    check('v200-happy-path-version-is-release', kitVersion, '2.1.1');
+    check('v200-happy-path-receipt-has-installed-version', JSON.parse(
+      fs.readFileSync(path.join(exactRoot, 'ai', 'install', 'managed-state.json'), 'utf8')
+    ).installedVersion, '2.1.1');
+
+    // 11) Conflict/retry leaves bytes and metadata unchanged (reuse formatRoot outcome)
+    const formatProfile = JSON.parse(
+      fs.readFileSync(path.join(formatRoot, 'ai', 'project', 'profile.json'), 'utf8')
+    );
+    check('v200-failed-update-core-version-unchanged', formatProfile.coreVersion, '2.0.0');
+    check(
+      'v200-failed-update-capabilities-unchanged',
+      JSON.stringify(formatProfile.workflowCapabilities),
+      JSON.stringify(['handoff-v1', 'verification-gates-v1'])
+    );
+    check(
+      'v200-failed-update-no-receipt',
+      fs.existsSync(path.join(formatRoot, 'ai', 'install', 'managed-state.json')),
+      false
+    );
+
+    // Journal recovery remains functional
+    const recoveryRoot = path.join(parent, 'v200-recovery-journal');
+    materializeV200Consumer(recoveryRoot);
+    const interrupted = install({
+      sourceRoot,
+      targetRoot: recoveryRoot,
+      update: true,
+      failAfterApply: 1,
+    });
+    check('v200-journal-interrupted-rolled-back', interrupted.migrationStatus, 'rolled-back');
+    check('v200-journal-interrupted-attempted-rollback', interrupted.rollback, true);
+    const recovered = install({ sourceRoot, targetRoot: recoveryRoot, update: true });
+    check('v200-journal-retry-status', recovered.migrationStatus, 'succeeded');
+
+    // 12) 1.2.0 / 1.3.0 regressions remain covered by earlier legacy loop; assert baseline keys intact
+    check('baseline-1-2-0-intact', Boolean(baselinesDoc.versions['1.2.0']?.files?.['AGENTS.md']), true);
+    check('baseline-1-3-0-intact', Boolean(baselinesDoc.versions['1.3.0']?.files?.['AGENTS.md']), true);
   } finally {
     fs.rmSync(parent, { recursive: true, force: true });
     console.log('PORTABILITY FIXTURES CLEANED');

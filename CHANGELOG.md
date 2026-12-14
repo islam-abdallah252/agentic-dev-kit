@@ -3,6 +3,26 @@
 All notable releases of the Agentic Dev Kit (`agentic-dev-kit`) are recorded here.
 The kit release version is `package.json` `version` and must match `ai/CORE_VERSION`.
 
+## 2.1.1
+
+### Added
+
+- Official **2.0.0** legacy ownership baseline in `ai/install/legacy-baselines.json`, generated from tag `v2.0.0` / commit `d5aa3641b51ef62439109d719cdf4c8198776b54` using `ai/install/generate-legacy-baseline.mjs` (historical installer inventory; never consumer hashes).
+- Shared ownership digest helpers in `ai/lib/ownership-digest.mjs`: byte-level CRLF→LF normalization for ownership only, with NUL bytes staying exact-only.
+- Disposable portability fixtures covering receipt-less v2.0.0 → current updates (exact, CRLF, format/semantic conflicts, missing/extra files, AGENTS region cases, failed-update freeze, journal retry) plus generator verification.
+
+### Changed
+
+- Installer `hashIsOwned` accepts exact receipt/baseline SHA-256 **or** the EOL ownership digest (backward compatible with existing LF receipts and 1.2.0/1.3.0 baselines).
+- Marked `AGENTS.md` managed-region ownership uses EOL digests and receipt managed hashes; a full-file hash alone cannot authorize rewriting a mixed managed/project file. Project regions remain byte-identical.
+- Installer docs describe the 2.0.0 baseline, ownership digest algorithm, formatting-drift conflicts, and recovery guarantees.
+
+### Compatibility
+
+- Existing 1.2.0 and 1.3.0 baseline entries are unchanged in content.
+- Default workflow capability policy is unchanged; opt-in engines are still not auto-enabled.
+- No force/overwrite flags were added. Conflicts still apply zero managed writes and mint no receipt.
+
 ## 2.1.0
 
 ### Added

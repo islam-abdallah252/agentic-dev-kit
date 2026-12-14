@@ -15,7 +15,10 @@ const REGION_MARKERS = [
   AGENTS_PROJECT_END,
 ];
 
-// Official unmarked kit text for 1.2.0, 1.3.0, and the 2.0.0 pre-marker file.
+// Official unmarked kit AGENTS.md body for the 1.2.0 / 1.3.0 pre-marker era.
+// Official v2.0.0 AGENTS.md is already region-marked; receipt-less v2.0.0 → newer
+// recovery uses managed-region digest equality against the current kit managed
+// region (and region receipts), not this unmarked constant.
 // SHA-256 9b1edc3878e74013ee78713c3cc8c877cd97fc59d574cce74f5acf5694d84d81.
 export const OFFICIAL_UNMARKED_AGENTS_BODIES = [
   Buffer.from(

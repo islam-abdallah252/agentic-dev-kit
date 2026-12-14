@@ -4,7 +4,22 @@
 
 Fresh installs and successful updates write `workflowCapabilities: ["handoff-v1", "verification-gates-v1", "agent-registry-v1"]`. They also copy orchestration-engine, handoff-integrity, model-routing, escalation-engine, and context-optimization files, but they do **not** auto-enable `orchestration-engine-v1`, `handoff-integrity-v1`, `model-routing-v1`, `dynamic-escalation-v1`, or `context-optimization-v1`; enable those capabilities explicitly when the parent is ready to use them. A project without `workflowCapabilities` is legacy and continues using its installed lifecycle; new agents, files, and gates are not assumed.
 
-Updates are preflighted before managed files change. `ai/install/managed-state.json` records hashes from a successful install, while `ai/install/legacy-baselines.json` recognizes official supported 1.2.0 and 1.3.0 files. These hashes are ownership evidence, not a second version authority; `profile.coreVersion` remains authoritative. A differing file that does not match ownership evidence is preserved and reported as a conflict.
+Updates are preflighted before managed files change. `ai/install/managed-state.json` records hashes from a successful install, while `ai/install/legacy-baselines.json` recognizes official supported **1.2.0**, **1.3.0**, and **2.0.0** files. The `2.0.0` baseline is generated from tag `v2.0.0` / commit `d5aa3641b51ef62439109d719cdf4c8198776b54` via `ai/install/generate-legacy-baseline.mjs` (historical installer inventory, not consumer hashes). These hashes are ownership evidence, not a second version authority; `profile.coreVersion` remains authoritative. A differing file that does not match ownership evidence is preserved and reported as a conflict.
+
+### Ownership digest (CRLF-safe)
+
+Ownership comparison uses a dual match against receipt or baseline hashes:
+
+1. Exact raw SHA-256 of the on-disk bytes, or
+2. SHA-256 of the **ownership-normalized** bytes.
+
+Normalization is byte-level and narrow:
+
+- If any NUL (`0x00`) byte is present, do not transform; only exact SHA-256 counts.
+- Otherwise replace every CRLF pair (`0x0D 0x0A`) with LF (`0x0A`).
+- Do not convert lone CR, trim whitespace, alter tabs/spaces/BOM, or decode/re-encode content.
+
+Formatting-only drift (Prettier, quote style, indentation, trailing commas, and other non-EOL edits) is **not** ownership and remains a conflict. `textEquivalent(current, incoming)` is destination-equivalence after EOL normalize only; it is not proof that the file matches a previous kit version.
 
 The apply phase writes a recovery journal and backups. A caught apply failure triggers a rollback attempt. The next run attempts interrupted recovery before planning another migration. Version and capability activation occur last. `ai/install/conflict-report.json` is the migration report and includes previous/new versions, files added/updated/preserved, conflicts, status, rollback information, and required manual actions.
 
@@ -12,7 +27,7 @@ The portable unit is this `ai/` tree plus the thin platform adapters. There is n
 
 `ai/install/bootstrap.mjs` copies the portable paths and writes `ai/project/profile.json` only when that file is absent. The kit release version is `package.json` `version`. That value is written to `ai/CORE_VERSION` in the consumer (copied with the kit) and to a new profile's `coreVersion`. The new profile is otherwise `unknown` values, except `branch.base`: that field is the target of `refs/remotes/origin/HEAD` when that symbolic ref exists and is a valid branch name. If the ref is missing or unusable, `branch.base` stays `unknown`. The installer does not use the current checkout, does not fall back to `main`, and does not copy `ai/project/profile.json` or `ai/project/profile.md` from the source repository. Re-running install without `--update` leaves an existing profile unchanged, except when `branch.base` is exactly `unknown` and the target now has a valid `origin/HEAD`; only that field is then updated.
 
-`--update` replaces a managed file only when its bytes match the successful-install receipt or a supported official legacy baseline. It preserves modified canonical instructions, Cursor adapters, Codex adapters, project profiles, application source, and the consumer `package.json`. `AGENTS.md` is the exception to that full-file gate: its managed region stays kit-owned, and its project region is preserved verbatim. An edited managed region still conflicts and blocks the run. It never deletes extra target files. `profile.coreVersion` and workflow capabilities change only at the end of a conflict-free apply. Retrying a successful update is idempotent.
+`--update` replaces a managed file only when its bytes match the successful-install receipt or a supported official legacy baseline under the ownership digest rules above. It preserves modified canonical instructions, Cursor adapters, Codex adapters, project profiles, application source, `.agentic/tasks/**`, and the consumer `package.json`. `AGENTS.md` is region-aware: the managed region may refresh when it is still an owned kit copy (including EOL-only variants); the project region is preserved byte-for-byte, including mixed CRLF/LF inside that region. A full-file hash alone never authorizes rewriting a marked mixed managed/project file. An edited managed region still conflicts and blocks the run. It never deletes extra target files. `profile.coreVersion` and workflow capabilities change only at the end of a conflict-free apply; no receipt is minted on conflict or failure. Retrying a successful update is idempotent.
 
 See `ai/install/QUICKSTART.md` for the command sequence.
 
@@ -20,7 +35,7 @@ See `ai/install/QUICKSTART.md` for the command sequence.
 
 - Canonical core, agents, adapters, technology profiles, templates, discovery, install, validator, and schema
 - `rules/ticket-branch.md` and `.codex/` when those files differ from the destination and are still kit-owned
-- `AGENTS.md` when it is missing, when an owned managed region is refreshed, or when an official unmarked file is migrated. The project region is kept byte for byte. A conflicting `AGENTS.md` is not overwritten
+- `AGENTS.md` when it is missing, when an owned managed region is refreshed (including receipt-less official **2.0.0** marked files whose managed-region digest still matches), or when an official **1.2.0 / 1.3.0** unmarked file is migrated. Official **2.0.0** `AGENTS.md` is already marked. The project region is kept byte for byte. A conflicting `AGENTS.md` is not overwritten
 - Cursor rules and agents are written from `ai/templates/cursor/` into the target `.cursor/` directory. The installer does not read or copy a source `.cursor/` directory or `.cursorrules`.
 - Angular Cursor rules are written only when the matching target profile is active: `angular-typescript` → `.cursor/rules/angular-typescript.mdc`, `angular-html` → `ui-html.mdc`, `angular-scss` → `ui-scss.mdc`
 - Not copied: the source project profile, its base branch, its project name, the discovery report, and any machine-local Cursor files
