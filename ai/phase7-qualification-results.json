@@ -1,0 +1,1307 @@
+{
+  "generatedAt": "2026-12-14T11:53:53.779Z",
+  "coreVersion": "2.0.0",
+  "labels": [
+    "POLICY TESTS — NOT REAL RUNTIME QUALIFICATION",
+    "SIMULATED ORCHESTRATION — NOT PROOF OF INDEPENDENT SUBAGENT EXECUTION",
+    "NOT VERIFIED — CODEX RUNTIME UNAVAILABLE"
+  ],
+  "summary": {
+    "total": 215,
+    "passed": 215,
+    "failed": 0,
+    "exitCode": 0
+  },
+  "results": [
+    {
+      "scenario": "ARCH",
+      "name": "registry-valid",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "ARCH",
+      "name": "routing-policy-valid",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "ARCH",
+      "name": "escalation-policy-valid",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "ARCH",
+      "name": "context-policy-valid",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "ARCH",
+      "name": "orch-imports-registry-contract",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "ARCH",
+      "name": "integrity-uses-orch-evaluate",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "ARCH",
+      "name": "routing-uses-integrity-unavailable",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "ARCH",
+      "name": "escalation-uses-routing-select",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "ARCH",
+      "name": "context-uses-integrity-manifest",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "ARCH",
+      "name": "registry-execution-vocab",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "ARCH",
+      "name": "orch-stage-vocab-includes-lifecycle",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "ARCH",
+      "name": "orch-disabled-by-default",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "ARCH",
+      "name": "integrity-disabled-by-default",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "ARCH",
+      "name": "routing-disabled-by-default",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "ARCH",
+      "name": "escalation-disabled-by-default",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "ARCH",
+      "name": "context-disabled-by-default",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "ARCH",
+      "name": "escalation-requires-routing",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "ARCH",
+      "name": "escalation-missing-routing-gap",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "ARCH",
+      "name": "context-requires-integrity",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "ARCH",
+      "name": "context-missing-integrity-gap",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "ARCH",
+      "name": "cursor-adapter-context-contract",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "ARCH",
+      "name": "codex-adapter-orch-contract",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "ARCH",
+      "name": "codex-adapter-escalation-contract",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "ARCH",
+      "name": "codex-runtime-unverified-label",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "CAPS",
+      "name": "registry-alone-ok",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "CAPS",
+      "name": "orch-deps-valid",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "CAPS",
+      "name": "orch-enabled-combo",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "CAPS",
+      "name": "integrity-enabled-combo",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "CAPS",
+      "name": "routing-enabled-combo",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "CAPS",
+      "name": "full-stack-escalation-deps",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "CAPS",
+      "name": "full-stack-context-deps",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "CAPS",
+      "name": "invalid-orch-without-base",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "CAPS",
+      "name": "invalid-escalation-without-routing-deps",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "CAPS",
+      "name": "invalid-context-without-integrity-deps",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "CAPS",
+      "name": "disabled-orch-blocks",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "CAPS",
+      "name": "disabled-routing-inherits",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "CAPS",
+      "name": "disabled-escalation-no-action",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "CAPS",
+      "name": "disabled-context-status",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "CAPS",
+      "name": "legacy-no-orch",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "CAPS",
+      "name": "legacy-no-routing",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "A",
+      "name": "route-investigator-status",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "A",
+      "name": "apply:start:task-investigator:accepted",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "A",
+      "name": "apply:complete:task-investigator:accepted",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "A",
+      "name": "after-investigation-next",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "A",
+      "name": "route-implementer-status",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "A",
+      "name": "implementer-context-ok-or-blocked-honest",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "A",
+      "name": "apply:start:implementer:accepted",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "A",
+      "name": "apply:complete:implementer:accepted",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "A",
+      "name": "route-reviewer-status",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "A",
+      "name": "apply:start:code-reviewer:accepted",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "A",
+      "name": "apply:complete:code-reviewer:accepted",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "A",
+      "name": "route-tester-status",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "A",
+      "name": "apply:start:test-engineer:accepted",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "A",
+      "name": "apply:complete:test-engineer:accepted",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "A",
+      "name": "route-ui-status",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "A",
+      "name": "apply:start:ui-reviewer:accepted",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "A",
+      "name": "apply:complete:ui-reviewer:accepted",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "A",
+      "name": "ready-for-final",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "A",
+      "name": "route-final-status",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "A",
+      "name": "apply:start:parent-final-verification:accepted",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "A",
+      "name": "apply:complete:parent-final-verification:accepted",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "A",
+      "name": "apply:set-final-status:READY FOR QA:accepted",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "A",
+      "name": "final-task-status",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "A",
+      "name": "task-complete",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "A",
+      "name": "final-verification-eligible",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "A",
+      "name": "final-verification-status-allowed",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "A",
+      "name": "final-verification-task-complete",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "A",
+      "name": "handoffs-all-valid",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "B",
+      "name": "apply:start:task-investigator:accepted",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "B",
+      "name": "apply:complete:task-investigator:accepted",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "B",
+      "name": "ui-applicability",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "B",
+      "name": "apply:start:implementer:accepted",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "B",
+      "name": "apply:complete:implementer:accepted",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "B",
+      "name": "apply:start:code-reviewer:accepted",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "B",
+      "name": "apply:complete:code-reviewer:accepted",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "B",
+      "name": "apply:start:test-engineer:accepted",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "B",
+      "name": "apply:complete:test-engineer:accepted",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "B",
+      "name": "apply:mark-not-applicable:ui-reviewer:accepted",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "B",
+      "name": "ui-not-applicable-status",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "B",
+      "name": "ready-without-ui",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "B",
+      "name": "reject:mark-not-applicable:only ui-reviewer",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "B",
+      "name": "reject-reason:only ui-reviewer",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "C",
+      "name": "apply:start:task-investigator:accepted",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "C",
+      "name": "apply:complete:task-investigator:accepted",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "C",
+      "name": "apply:start:implementer:accepted",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "C",
+      "name": "apply:complete:implementer:accepted",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "C",
+      "name": "apply:start:code-reviewer:accepted",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "C",
+      "name": "apply:complete:code-reviewer:accepted",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "C",
+      "name": "review-fail-status",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "C",
+      "name": "review-fail-not-pass",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "C",
+      "name": "review-fail-rework-decision",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "C",
+      "name": "rework-hint",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "C",
+      "name": "apply:authorize-rework:implementer:accepted",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "C",
+      "name": "rework-resets-implementer",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "C",
+      "name": "rework-invalidates-review",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "C",
+      "name": "rework-preserves-investigation",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "C",
+      "name": "rework-investigation-revision",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "C",
+      "name": "rework-history-present",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "C",
+      "name": "failed-attempt-preserved",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "C",
+      "name": "apply:start:implementer:accepted",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "C",
+      "name": "apply:complete:implementer:accepted",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "C",
+      "name": "new-implementer-revision",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "C",
+      "name": "new-attempt-distinct-path",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "C",
+      "name": "prior-attempt-history-preserved",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "C",
+      "name": "rework-context-calculated",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "D",
+      "name": "apply:start:task-investigator:accepted",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "D",
+      "name": "apply:complete:task-investigator:accepted",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "D",
+      "name": "apply:start:implementer:accepted",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "D",
+      "name": "apply:complete:implementer:accepted",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "D",
+      "name": "apply:start:code-reviewer:accepted",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "D",
+      "name": "apply:complete:code-reviewer:accepted",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "D",
+      "name": "apply:start:test-engineer:accepted",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "D",
+      "name": "apply:complete:test-engineer:accepted",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "D",
+      "name": "test-fail-status",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "D",
+      "name": "test-fail-not-final-ready",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "D",
+      "name": "test-fail-actionable",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "D",
+      "name": "test-fail-not-converted-to-pass",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "D",
+      "name": "test-fail-evidence-based",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "D",
+      "name": "final-refuses-test-fail",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "D",
+      "name": "final-mentions-test-fail",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "E",
+      "name": "fallback-status",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "E",
+      "name": "fallback-requested",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "E",
+      "name": "fallback-resolved",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "E",
+      "name": "fallback-used",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "E",
+      "name": "requested-resolved-distinct",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "E",
+      "name": "no-fallback-blocked",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "E",
+      "name": "blocked-preserves-requested",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "E",
+      "name": "blocked-resolved-null",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "E",
+      "name": "blocked-reason",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "E",
+      "name": "provenance-requested",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "E",
+      "name": "provenance-resolved",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "E",
+      "name": "provenance-valid",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "E",
+      "name": "fallback-not-silent-escalation",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "F",
+      "name": "max-stage-attempts",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "F",
+      "name": "max-stage-attempts-reason",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "F",
+      "name": "max-stage-escalations",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "F",
+      "name": "max-stage-escalations-reason",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "F",
+      "name": "max-task-escalations",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "F",
+      "name": "max-task-escalations-reason",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "F",
+      "name": "identical-route-blocked",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "F",
+      "name": "identical-route-reason",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "F",
+      "name": "no-infinite-escalation-loop",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "G",
+      "name": "apply:start:task-investigator:accepted",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "G",
+      "name": "apply:complete:task-investigator:accepted",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "G",
+      "name": "apply:start:task-investigator:accepted",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "G",
+      "name": "reject:complete:PASS requires output artifact",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "G",
+      "name": "reject-reason:PASS requires output artifact",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "G",
+      "name": "incorrect-hash-blocks",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "G",
+      "name": "incorrect-hash-kind",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "G",
+      "name": "missing-artifact-blocks",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "G",
+      "name": "stale-revision-blocks",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "G",
+      "name": "provenance-unavailable-not-fabricated",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "G",
+      "name": "usage-unavailable-not-fabricated",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "G",
+      "name": "final-refuses-incomplete",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "H",
+      "name": "apply:start:task-investigator:accepted",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "H",
+      "name": "apply:complete:task-investigator:accepted",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "H",
+      "name": "apply:start:implementer:accepted",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "H",
+      "name": "apply:complete:implementer:accepted",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "H",
+      "name": "apply:start:code-reviewer:accepted",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "H",
+      "name": "apply:complete:code-reviewer:accepted",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "H",
+      "name": "apply:start:test-engineer:accepted",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "H",
+      "name": "apply:complete:test-engineer:accepted",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "H",
+      "name": "apply:start:ui-reviewer:accepted",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "H",
+      "name": "apply:complete:ui-reviewer:accepted",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "H",
+      "name": "resume-after-init",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "H",
+      "name": "resume-after-investigation",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "H",
+      "name": "preserve-investigation-investigation",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "H",
+      "name": "resume-after-implementation",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "H",
+      "name": "preserve-investigation-implementation",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "H",
+      "name": "resume-after-review",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "H",
+      "name": "preserve-investigation-review",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "H",
+      "name": "resume-after-test",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "H",
+      "name": "preserve-investigation-test",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "H",
+      "name": "resume-after-ui",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "H",
+      "name": "preserve-investigation-ui",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "H",
+      "name": "stale-or-corrupt-rejected",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "H",
+      "name": "missing-artifacts-not-success",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "I",
+      "name": "role-package-task-investigator",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "I",
+      "name": "role-package-implementer",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "I",
+      "name": "role-package-code-reviewer",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "I",
+      "name": "role-package-test-engineer",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "I",
+      "name": "role-package-ui-reviewer",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "I",
+      "name": "role-package-parent-final-verification",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "I",
+      "name": "duplicate-refs-removed",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "I",
+      "name": "mandatory-evidence-available",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "I",
+      "name": "ui-context-not-applicable",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "I",
+      "name": "mandatory-overflow-blocks",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "I",
+      "name": "mandatory-overflow-status",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "I",
+      "name": "working-summary-valid",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "I",
+      "name": "working-summary-deterministic",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "I",
+      "name": "working-summary-stale-detectable",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "I",
+      "name": "working-summary-stale-regenerate",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "FAILINJ",
+      "name": "invalid-routing-policy-structured",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "FAILINJ",
+      "name": "invalid-escalation-policy-structured",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "FAILINJ",
+      "name": "invalid-context-policy-structured",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "FAILINJ",
+      "name": "reject:complete:cannot complete",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "FAILINJ",
+      "name": "reject-reason:cannot complete",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "FAILINJ",
+      "name": "missing-registry-role-structured",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "FAILINJ",
+      "name": "missing-capability-dependency",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "FAILINJ",
+      "name": "corrupted-artifact",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "FAILINJ",
+      "name": "stale-handoff-schema-ok",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "FAILINJ",
+      "name": "stale-handoff-revision",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "FAILINJ",
+      "name": "invalid-catalog-structured",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "FAILINJ",
+      "name": "missing-fallback-blocked",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "FAILINJ",
+      "name": "budget-exhaustion-covered-in-F",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "FAILINJ",
+      "name": "manifest-mismatch-blocked",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "FAILINJ",
+      "name": "working-summary-corruption",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "FAILINJ",
+      "name": "installer-interruption-rollback",
+      "passed": true,
+      "detail": "Covered by ai/portability-self-test.mjs transaction-failure / agents-rollback fixtures"
+    },
+    {
+      "scenario": "RUNTIME",
+      "name": "pure-adk-policy-tests",
+      "passed": true,
+      "detail": "Scenarios A–I exercise ADK calculators only"
+    },
+    {
+      "scenario": "RUNTIME",
+      "name": "simulated-orchestration",
+      "passed": true,
+      "detail": "evaluateWorkflow transitions are simulated"
+    },
+    {
+      "scenario": "RUNTIME",
+      "name": "cursor-execution-evidence",
+      "passed": true,
+      "detail": "This Phase 7 run executes under Cursor; no claim of Cursor Task spawn enforcement"
+    },
+    {
+      "scenario": "RUNTIME",
+      "name": "codex-runtime-evidence",
+      "passed": true,
+      "detail": "NOT VERIFIED — CODEX RUNTIME UNAVAILABLE"
+    },
+    {
+      "scenario": "RUNTIME",
+      "name": "routing-policy-codex-label",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "RUNTIME",
+      "name": "escalation-policy-codex-label",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "RUNTIME",
+      "name": "context-policy-codex-label",
+      "passed": true,
+      "detail": null
+    }
+  ]
+}

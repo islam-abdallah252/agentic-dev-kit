@@ -1,0 +1,30 @@
+{
+  "schemaVersion": "1.0.0",
+  "capability": "context-optimization-v1",
+  "kind": "working-summary",
+  "authoritative": false,
+  "taskId": "<filesystem-safe-task-id>",
+  "goal": "<short task goal>",
+  "currentStage": "implementer",
+  "workflowStatus": "in-progress",
+  "relevantDecisions": ["<short decision pointer>"],
+  "openBlockers": [],
+  "latestValidArtifactRefs": [
+    {
+      "relativePath": ".agentic/tasks/<task-id>/01-investigation.md",
+      "artifactType": "investigation-report",
+      "revision": "rev-1",
+      "sha256": "<sha256-of-actual-bytes>"
+    }
+  ],
+  "currentRevision": "1",
+  "nextPermittedAction": "start-implementer",
+  "sourceArtifactDigests": {
+    ".agentic/tasks/<task-id>/01-investigation.md": "<sha256-of-actual-bytes>"
+  },
+  "notes": [
+    "Working summary is a compact aid derived from authoritative artifacts",
+    "It must not replace immutable evidence or full reports",
+    "Regenerate when sourceArtifactDigests no longer match current artifacts"
+  ]
+}

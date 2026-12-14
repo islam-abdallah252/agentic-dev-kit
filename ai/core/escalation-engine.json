@@ -1,0 +1,242 @@
+{
+  "schemaVersion": "1.0.0",
+  "policyVersion": "1.0.0",
+  "capability": "dynamic-escalation-v1",
+  "description": "Versioned ADK dynamic escalation and retry-control policy. Decisions are separate from model-routing selection and from agent responsibilities. This file does not duplicate candidate models or complexity criteria from model-routing-v1.",
+  "activation": {
+    "profileField": "workflowCapabilities",
+    "capability": "dynamic-escalation-v1",
+    "legacyBehavior": "Profiles without dynamic-escalation-v1 keep existing model-routing and lifecycle behavior. Possessing this file does not activate escalation lifecycle control.",
+    "autoEnable": false,
+    "requires": [
+      "handoff-v1",
+      "verification-gates-v1",
+      "agent-registry-v1",
+      "model-routing-v1"
+    ],
+    "recommendedWith": [
+      "orchestration-engine-v1",
+      "handoff-integrity-v1"
+    ]
+  },
+  "authority": {
+    "policy": "ai/core/escalation-engine.json",
+    "decisionLibrary": "ai/lib/escalation-engine.mjs",
+    "routingPolicy": "ai/core/model-routing.json",
+    "routingLibrary": "ai/lib/model-routing.mjs",
+    "projectOverrides": "ai/project/escalation.overrides.json",
+    "projectOverridesTemplate": "ai/templates/escalation.overrides.json",
+    "rule": "Generic ADK escalation contracts stay in this file. Budgets and non-routing trigger maps may be overridden without editing generic contracts. Model candidates and complexity criteria remain owned by model-routing-v1."
+  },
+  "runtimeVerification": {
+    "status": "NOT VERIFIED — CODEX RUNTIME UNAVAILABLE",
+    "note": "Policy tests use mocked catalogs and fixtures. They do not prove Codex spawn-time escalation, mid-invocation model changes, or host retry execution."
+  },
+  "eventKinds": {
+    "fallback": "Model unavailable; routing selected a configured fallback or blocked. Not an escalation.",
+    "escalation": "Task complexity or evidence requires a stronger model or effort via a new parent-controlled invocation.",
+    "retry": "An operation failed; retry the same route with new evidence when budget allows.",
+    "rework": "Implementation or verification found a defect; continue through existing rework/invalidation rules.",
+    "blocked": "Runtime or prerequisites prevent safe continuation.",
+    "none": "No escalation, retry, rework, or block action is required."
+  },
+  "decisions": [
+    "NO_ESCALATION",
+    "ESCALATE",
+    "RETRY_SAME_ROUTE",
+    "REWORK_REQUIRED",
+    "BLOCKED"
+  ],
+  "reasonCodes": {
+    "evidence-sufficient": "Stage evidence is sufficient; no escalation lifecycle action.",
+    "complexity-trigger": "Matched model-routing complexity criterion requires escalation.",
+    "evidence-trigger": "Structured findings or evidence triggers require stronger reasoning.",
+    "repeated-failure": "Repeated stage failure under the current route requires escalation.",
+    "retry-operation-failed": "Transient or recoverable operation failure; retry same route.",
+    "rework-defect-found": "Confirmed implementation or verification defect requires rework.",
+    "missing-user-input": "Required user input is missing; cannot safely continue.",
+    "missing-permissions": "Required permissions are missing; cannot safely continue.",
+    "runtime-unavailable": "Host runtime or agent start prerequisites are unavailable.",
+    "external-service-unavailable": "Required external service is unavailable; not an escalation trigger.",
+    "baseline-failure-no-regression": "Known pre-existing baseline failure without regression evidence.",
+    "cosmetic-only": "Cosmetic wording or non-functional change; do not escalate.",
+    "task-length-alone": "Task length alone is not an escalation trigger.",
+    "model-unavailable-fallback": "Routing used a fallback because the requested model was unavailable.",
+    "model-unavailable-blocked": "Routing blocked because no valid model or fallback was available.",
+    "max-stage-attempts": "Maximum attempts for this stage were exhausted.",
+    "max-model-escalations-stage": "Maximum model escalations for this stage were exhausted.",
+    "max-total-escalations-task": "Maximum total escalations for this task were exhausted.",
+    "repeated-identical-route": "Identical route retry rejected because evidence did not change.",
+    "capability-disabled": "dynamic-escalation-v1 is disabled; preserve legacy routing behavior.",
+    "invalid-input": "Escalation decision input is invalid or incomplete."
+  },
+  "budgets": {
+    "maxAttemptsPerStage": 3,
+    "maxModelEscalationsPerStage": 2,
+    "maxTotalEscalationsPerTask": 4,
+    "maxRepeatedIdenticalRoute": 1,
+    "notes": [
+      "Conservative defaults. Project overrides may raise or lower validated limits.",
+      "No infinite escalation loops.",
+      "No automatic downgrade after escalation.",
+      "No arbitrary time or monetary budgets unless the runtime provides reliable data."
+    ]
+  },
+  "evidenceTriggers": [
+    {
+      "id": "repeated-implementation-failure",
+      "mapsTo": "ESCALATE",
+      "reasonCode": "repeated-failure",
+      "description": "The same implementation stage failed repeatedly under the current route."
+    },
+    {
+      "id": "complex-cross-module-impact",
+      "mapsTo": "ESCALATE",
+      "reasonCode": "evidence-trigger",
+      "description": "Evidence shows complex cross-module impact requiring stronger reasoning."
+    },
+    {
+      "id": "security-sensitive-or-high-risk",
+      "mapsTo": "ESCALATE",
+      "reasonCode": "evidence-trigger",
+      "description": "Security-sensitive or high-risk changes require stronger reasoning."
+    },
+    {
+      "id": "reviewer-architectural-reasoning",
+      "mapsTo": "ESCALATE",
+      "reasonCode": "evidence-trigger",
+      "description": "Reviewer findings require architectural reasoning beyond the current route."
+    },
+    {
+      "id": "contradictory-evidence",
+      "mapsTo": "ESCALATE",
+      "reasonCode": "evidence-trigger",
+      "description": "Evidence is contradictory and cannot be resolved safely on the current route."
+    },
+    {
+      "id": "test-failure-nontrivial-diagnosis",
+      "mapsTo": "ESCALATE",
+      "reasonCode": "evidence-trigger",
+      "description": "Test failures require non-trivial diagnosis."
+    },
+    {
+      "id": "incomplete-evidence-beyond-role",
+      "mapsTo": "ESCALATE",
+      "reasonCode": "evidence-trigger",
+      "description": "Incomplete evidence cannot be resolved by the current role without stronger reasoning."
+    },
+    {
+      "id": "complex-ui-rtl-a11y-interaction",
+      "mapsTo": "ESCALATE",
+      "reasonCode": "evidence-trigger",
+      "description": "Complex UI, RTL, accessibility, or interaction defects require escalation."
+    }
+  ],
+  "nonEscalationConditions": [
+    {
+      "id": "task-length-alone",
+      "mapsTo": "NO_ESCALATION",
+      "reasonCode": "task-length-alone"
+    },
+    {
+      "id": "cosmetic-wording",
+      "mapsTo": "NO_ESCALATION",
+      "reasonCode": "cosmetic-only"
+    },
+    {
+      "id": "missing-user-input",
+      "mapsTo": "BLOCKED",
+      "reasonCode": "missing-user-input"
+    },
+    {
+      "id": "missing-permissions",
+      "mapsTo": "BLOCKED",
+      "reasonCode": "missing-permissions"
+    },
+    {
+      "id": "unavailable-external-services",
+      "mapsTo": "BLOCKED",
+      "reasonCode": "external-service-unavailable"
+    },
+    {
+      "id": "baseline-preexisting-no-regression",
+      "mapsTo": "NO_ESCALATION",
+      "reasonCode": "baseline-failure-no-regression"
+    },
+    {
+      "id": "runtime-failure-prevents-start",
+      "mapsTo": "BLOCKED",
+      "reasonCode": "runtime-unavailable"
+    }
+  ],
+  "failureCategoryMap": {
+    "none": null,
+    "implementation-defect": {
+      "decision": "REWORK_REQUIRED",
+      "reasonCode": "rework-defect-found"
+    },
+    "verification-defect": {
+      "decision": "REWORK_REQUIRED",
+      "reasonCode": "rework-defect-found"
+    },
+    "operation-failed": {
+      "decision": "RETRY_SAME_ROUTE",
+      "reasonCode": "retry-operation-failed"
+    },
+    "missing-user-input": {
+      "decision": "BLOCKED",
+      "reasonCode": "missing-user-input"
+    },
+    "missing-permissions": {
+      "decision": "BLOCKED",
+      "reasonCode": "missing-permissions"
+    },
+    "runtime-unavailable": {
+      "decision": "BLOCKED",
+      "reasonCode": "runtime-unavailable"
+    },
+    "external-service-unavailable": {
+      "decision": "BLOCKED",
+      "reasonCode": "external-service-unavailable"
+    },
+    "baseline-preexisting": {
+      "decision": "NO_ESCALATION",
+      "reasonCode": "baseline-failure-no-regression"
+    },
+    "cosmetic": {
+      "decision": "NO_ESCALATION",
+      "reasonCode": "cosmetic-only"
+    },
+    "task-length": {
+      "decision": "NO_ESCALATION",
+      "reasonCode": "task-length-alone"
+    }
+  },
+  "invocationLifecycle": {
+    "requiresNewInvocationFor": ["ESCALATE", "RETRY_SAME_ROUTE"],
+    "parentSpawnsNewInvocation": true,
+    "activeAgentSelfModelChange": "forbidden-unless-runtime-exposes-explicit-support",
+    "noAutomaticDowngradeAfterEscalation": true,
+    "preserveFields": [
+      "originalRequestedModel",
+      "previouslyResolvedModel",
+      "newlyRequestedModel",
+      "newReasoningEffort",
+      "escalationReason",
+      "previousAttemptReference",
+      "newAttemptIdentifier"
+    ]
+  },
+  "workflowIntegration": {
+    "doesNotBypassGates": true,
+    "strongerModelDoesNotConvertFailToPass": true,
+    "retryRequiresNewEvidence": true,
+    "reworkUsesExistingInvalidationRules": true,
+    "preservesReviewerAndTestIndependence": true
+  },
+  "projectOverrides": {
+    "relativePath": "ai/project/escalation.overrides.json",
+    "optional": true,
+    "mergeRule": "Budget numeric fields replace defaults when valid positive integers. evidenceTriggers may append by id. failureCategoryMap entries may replace by key. Unknown decision names are rejected."
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "schemaVersion": "1.0.0",
+  "capability": "handoff-integrity-v1",
+  "stageId": "code-reviewer",
+  "requiredInputArtifacts": [
+    { "name": "investigation-report", "artifactType": "investigation-report" },
+    { "name": "implementation-report", "artifactType": "implementation-report" },
+    { "name": "task-state", "artifactType": "task-state" }
+  ],
+  "optionalInputArtifacts": [
+    { "name": "diff-pointer", "artifactType": "diff-reference" }
+  ],
+  "relevantAcceptanceCriteria": [
+    { "ref": "task-acceptance-criteria", "required": true }
+  ],
+  "requiredInstructions": [
+    "ai/core/lifecycle.md",
+    "ai/core/handoff-contract.md",
+    "ai/core/handoff-integrity.md",
+    "ai/agents/code-reviewer.md"
+  ],
+  "contextExclusions": [
+    "full prior report bodies when markdownReportPath / artifact paths are sufficient",
+    "unrelated repository trees outside the stage scope hints"
+  ],
+  "expectedOutputArtifacts": [
+    { "name": "code-review-report", "artifactType": "code-review-report" }
+  ],
+  "notes": [
+    "A context manifest describes intended inputs; it does not guarantee the runtime sends only those files unless the parent integration enforces it",
+    "This manifest does not select models or pack context automatically"
+  ]
+}

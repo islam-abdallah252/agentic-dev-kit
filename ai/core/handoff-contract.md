@@ -22,6 +22,8 @@ The directory contains:
 
 Minimize orchestrator prompt payload and repeated exploratory work. Do **not** minimize investigation required for correctness. Any agent may request additional context or return `BLOCKED` when evidence is insufficient. Context minimization never forbids reading more files, re-running a check for a material reason, or asking for missing evidence.
 
+When `context-optimization-v1` is enabled, prefer stable acceptance-criteria IDs (`AC-...`) and artifact references from `ai/lib/context-assembler.mjs` over repeating full AC descriptions or full prior report bodies in every handoff. Full descriptions remain in the canonical requirements artifact. Legacy tasks that still carry inline AC text remain valid; do not silently rewrite historical reports. Summaries are working aids only and never replace authoritative evidence.
+
 ### Always available by path
 
 These remain available for every phase to read directly; the Orchestrator does not need to inline their full contents:
@@ -110,5 +112,9 @@ Task Investigator, Code Reviewer, and UI Reviewer remain read-only for productio
 `task-state.md` is a routing index. It records task identification and scope, current stage and agent, previous status, completed and pending stages, verification results, report paths, open findings, blockers, and final delivery status. It may include optional compact indexes: changed-file paths, acceptance-criteria IDs covered/uncovered, and command name + exit code + link to the report section.
 
 It links to detailed reports instead of copying them. The state file is the current status reference; the immutable reports are the evidence.
+
+When `orchestration-engine-v1` is enabled, also maintain the versioned JSON task state described by `ai/templates/task-state.json` and `ai/core/orchestration-engine.md`. That JSON state is additive. Do not delete or silently replace `task-state.md`, and do not migrate legacy Markdown-only tasks automatically.
+
+When `handoff-integrity-v1` is enabled, also maintain structured stage handoffs and artifact identities described by `ai/templates/stage-handoff.json` and `ai/core/handoff-integrity.md`. Those records reference Markdown reports by path and must not duplicate large report bodies. Do not silently migrate Markdown-only tasks.
 
 **Forbidden in `task-state.md`:** full command outputs, full review findings, full implementation summaries, and full acceptance-criteria text already present elsewhere.

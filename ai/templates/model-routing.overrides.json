@@ -1,0 +1,6 @@
+{
+  "schemaVersion": "1.0.0",
+  "description": "Optional project-specific model-routing overrides. Copy to ai/project/model-routing.overrides.json only when model-routing-v1 is enabled and project defaults must differ from ai/core/model-routing.json. Unknown agent ids are rejected.",
+  "agents": {},
+  "complexityCriteria": []
+}

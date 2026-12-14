@@ -14,6 +14,18 @@ import {
   parseAgentsRegions,
 } from './lib/agents-md.mjs';
 import { loadProfile, validateCommitMessage } from './lib/policy.mjs';
+import { validateAgentRegistry } from './lib/agent-registry.mjs';
+import { ORCHESTRATION_CAPABILITY } from './lib/orchestration-engine.mjs';
+import { HANDOFF_INTEGRITY_CAPABILITY } from './lib/handoff-integrity.mjs';
+import { MODEL_ROUTING_CAPABILITY, validateModelRoutingPolicy } from './lib/model-routing.mjs';
+import {
+  DYNAMIC_ESCALATION_CAPABILITY,
+  validateEscalationPolicy,
+} from './lib/escalation-engine.mjs';
+import {
+  CONTEXT_OPTIMIZATION_CAPABILITY,
+  validateContextPolicy,
+} from './lib/context-assembler.mjs';
 import { runPortabilitySelfTest } from './portability-self-test.mjs';
 
 function resolveValidationRoot(argv = process.argv) {
@@ -925,6 +937,8 @@ function aiTokens(text) {
 const consumerOwnedAiPaths = new Set([
   'ai/project/profile.json',
   'ai/project/profile.md',
+  'ai/project/model-routing.overrides.json',
+  'ai/core/agent-registry.json',
   'ai/install/conflict-report.json',
   'ai/install/managed-state.json',
   'ai/install/update-journal.json',
@@ -973,13 +987,218 @@ if (!profile) {
     else {
       const capabilities = new Set(profile.workflowCapabilities);
       for (const capability of capabilities) {
-        if (!['handoff-v1', 'verification-gates-v1'].includes(capability)) {
+        if (
+          ![
+            'handoff-v1',
+            'verification-gates-v1',
+            'agent-registry-v1',
+            ORCHESTRATION_CAPABILITY,
+            HANDOFF_INTEGRITY_CAPABILITY,
+            MODEL_ROUTING_CAPABILITY,
+            DYNAMIC_ESCALATION_CAPABILITY,
+            CONTEXT_OPTIMIZATION_CAPABILITY,
+          ].includes(capability)
+        ) {
           fail('profile has unknown workflow capability ' + capability);
         }
       }
       if (capabilities.has('verification-gates-v1') && !capabilities.has('handoff-v1')) {
         fail('verification-gates-v1 requires handoff-v1');
       }
+      if (capabilities.has(ORCHESTRATION_CAPABILITY)) {
+        for (const required of ['handoff-v1', 'verification-gates-v1', 'agent-registry-v1']) {
+          if (!capabilities.has(required)) {
+            fail(ORCHESTRATION_CAPABILITY + ' requires ' + required);
+          }
+        }
+      }
+      if (capabilities.has(HANDOFF_INTEGRITY_CAPABILITY)) {
+        for (const required of ['handoff-v1', 'verification-gates-v1', 'agent-registry-v1']) {
+          if (!capabilities.has(required)) {
+            fail(HANDOFF_INTEGRITY_CAPABILITY + ' requires ' + required);
+          }
+        }
+      }
+      if (capabilities.has(MODEL_ROUTING_CAPABILITY)) {
+        for (const required of ['handoff-v1', 'verification-gates-v1', 'agent-registry-v1']) {
+          if (!capabilities.has(required)) {
+            fail(MODEL_ROUTING_CAPABILITY + ' requires ' + required);
+          }
+        }
+      }
+      if (capabilities.has(DYNAMIC_ESCALATION_CAPABILITY)) {
+        for (const required of [
+          'handoff-v1',
+          'verification-gates-v1',
+          'agent-registry-v1',
+          MODEL_ROUTING_CAPABILITY,
+        ]) {
+          if (!capabilities.has(required)) {
+            fail(DYNAMIC_ESCALATION_CAPABILITY + ' requires ' + required);
+          }
+        }
+      }
+      if (capabilities.has(CONTEXT_OPTIMIZATION_CAPABILITY)) {
+        for (const required of [
+          'handoff-v1',
+          'verification-gates-v1',
+          'agent-registry-v1',
+          HANDOFF_INTEGRITY_CAPABILITY,
+        ]) {
+          if (!capabilities.has(required)) {
+            fail(CONTEXT_OPTIMIZATION_CAPABILITY + ' requires ' + required);
+          }
+        }
+      }
+    }
+  }
+}
+
+const registryCapabilityActive = profile?.workflowCapabilities?.includes('agent-registry-v1') === true;
+const registryRequired = !profile || registryCapabilityActive;
+const registryPath = path.join(root, 'ai', 'core', 'agent-registry.json');
+if (registryRequired && !fs.existsSync(registryPath)) {
+  fail('agent-registry-v1 requires ai/core/agent-registry.json');
+} else if (registryRequired) {
+  try {
+    const registry = JSON.parse(fs.readFileSync(registryPath, 'utf8'));
+    for (const error of validateAgentRegistry(registry)) fail('agent registry ' + error);
+    for (const role of registry.roles ?? []) {
+      for (const rolePath of [role.instructionPath, role.customAgentConfigPath]) {
+        if (rolePath && !fs.existsSync(path.join(root, rolePath))) {
+          fail('agent registry role ' + role.id + ' references missing path ' + rolePath);
+        }
+      }
+    }
+  } catch (error) {
+    fail('unable to parse agent registry: ' + String(error.message ?? error));
+  }
+}
+
+const orchestrationCapabilityActive = profile?.workflowCapabilities?.includes(ORCHESTRATION_CAPABILITY) === true;
+const orchestrationRequired = !profile || orchestrationCapabilityActive;
+const orchestrationEnginePath = path.join(root, 'ai', 'lib', 'orchestration-engine.mjs');
+const orchestrationDocPath = path.join(root, 'ai', 'core', 'orchestration-engine.md');
+const taskStateTemplatePath = path.join(root, 'ai', 'templates', 'task-state.json');
+if (orchestrationRequired) {
+  if (!fs.existsSync(orchestrationEnginePath)) {
+    fail(ORCHESTRATION_CAPABILITY + ' requires ai/lib/orchestration-engine.mjs');
+  }
+  if (!fs.existsSync(orchestrationDocPath)) {
+    fail(ORCHESTRATION_CAPABILITY + ' requires ai/core/orchestration-engine.md');
+  }
+  if (!fs.existsSync(taskStateTemplatePath)) {
+    fail(ORCHESTRATION_CAPABILITY + ' requires ai/templates/task-state.json');
+  }
+}
+
+const integrityCapabilityActive = profile?.workflowCapabilities?.includes(HANDOFF_INTEGRITY_CAPABILITY) === true;
+const integrityRequired = !profile || integrityCapabilityActive;
+const integrityLibPath = path.join(root, 'ai', 'lib', 'handoff-integrity.mjs');
+const integrityDocPath = path.join(root, 'ai', 'core', 'handoff-integrity.md');
+const stageHandoffTemplatePath = path.join(root, 'ai', 'templates', 'stage-handoff.json');
+const contextManifestTemplatePath = path.join(root, 'ai', 'templates', 'context-manifest.json');
+if (integrityRequired) {
+  if (!fs.existsSync(integrityLibPath)) {
+    fail(HANDOFF_INTEGRITY_CAPABILITY + ' requires ai/lib/handoff-integrity.mjs');
+  }
+  if (!fs.existsSync(integrityDocPath)) {
+    fail(HANDOFF_INTEGRITY_CAPABILITY + ' requires ai/core/handoff-integrity.md');
+  }
+  if (!fs.existsSync(stageHandoffTemplatePath)) {
+    fail(HANDOFF_INTEGRITY_CAPABILITY + ' requires ai/templates/stage-handoff.json');
+  }
+  if (!fs.existsSync(contextManifestTemplatePath)) {
+    fail(HANDOFF_INTEGRITY_CAPABILITY + ' requires ai/templates/context-manifest.json');
+  }
+}
+
+const modelRoutingCapabilityActive = profile?.workflowCapabilities?.includes(MODEL_ROUTING_CAPABILITY) === true;
+const modelRoutingRequired = !profile || modelRoutingCapabilityActive;
+const modelRoutingPolicyPath = path.join(root, 'ai', 'core', 'model-routing.json');
+const modelRoutingLibPath = path.join(root, 'ai', 'lib', 'model-routing.mjs');
+const modelRoutingDocPath = path.join(root, 'ai', 'core', 'model-routing.md');
+if (modelRoutingRequired) {
+  if (!fs.existsSync(modelRoutingPolicyPath)) {
+    fail(MODEL_ROUTING_CAPABILITY + ' requires ai/core/model-routing.json');
+  }
+  if (!fs.existsSync(modelRoutingLibPath)) {
+    fail(MODEL_ROUTING_CAPABILITY + ' requires ai/lib/model-routing.mjs');
+  }
+  if (!fs.existsSync(modelRoutingDocPath)) {
+    fail(MODEL_ROUTING_CAPABILITY + ' requires ai/core/model-routing.md');
+  }
+  if (fs.existsSync(modelRoutingPolicyPath)) {
+    try {
+      const routingPolicy = JSON.parse(fs.readFileSync(modelRoutingPolicyPath, 'utf8'));
+      for (const error of validateModelRoutingPolicy(routingPolicy)) {
+        fail('model routing policy ' + error);
+      }
+    } catch (error) {
+      fail('unable to parse model routing policy: ' + String(error.message ?? error));
+    }
+  }
+}
+
+const escalationCapabilityActive = profile?.workflowCapabilities?.includes(DYNAMIC_ESCALATION_CAPABILITY) === true;
+const escalationRequired = !profile || escalationCapabilityActive;
+const escalationPolicyPath = path.join(root, 'ai', 'core', 'escalation-engine.json');
+const escalationLibPath = path.join(root, 'ai', 'lib', 'escalation-engine.mjs');
+const escalationDocPath = path.join(root, 'ai', 'core', 'escalation-engine.md');
+const escalationOverridesTemplatePath = path.join(root, 'ai', 'templates', 'escalation.overrides.json');
+if (escalationRequired) {
+  if (!fs.existsSync(escalationPolicyPath)) {
+    fail(DYNAMIC_ESCALATION_CAPABILITY + ' requires ai/core/escalation-engine.json');
+  }
+  if (!fs.existsSync(escalationLibPath)) {
+    fail(DYNAMIC_ESCALATION_CAPABILITY + ' requires ai/lib/escalation-engine.mjs');
+  }
+  if (!fs.existsSync(escalationDocPath)) {
+    fail(DYNAMIC_ESCALATION_CAPABILITY + ' requires ai/core/escalation-engine.md');
+  }
+  if (!fs.existsSync(escalationOverridesTemplatePath)) {
+    fail(DYNAMIC_ESCALATION_CAPABILITY + ' requires ai/templates/escalation.overrides.json');
+  }
+  if (fs.existsSync(escalationPolicyPath)) {
+    try {
+      const escalationPolicy = JSON.parse(fs.readFileSync(escalationPolicyPath, 'utf8'));
+      for (const error of validateEscalationPolicy(escalationPolicy)) {
+        fail('escalation policy ' + error);
+      }
+    } catch (error) {
+      fail('unable to parse escalation policy: ' + String(error.message ?? error));
+    }
+  }
+}
+
+const contextOptimizationCapabilityActive =
+  profile?.workflowCapabilities?.includes(CONTEXT_OPTIMIZATION_CAPABILITY) === true;
+const contextOptimizationRequired = !profile || contextOptimizationCapabilityActive;
+const contextPolicyPath = path.join(root, 'ai', 'core', 'context-policy.json');
+const contextAssemblerLibPath = path.join(root, 'ai', 'lib', 'context-assembler.mjs');
+const contextPolicyDocPath = path.join(root, 'ai', 'core', 'context-policy.md');
+const workingSummaryTemplatePath = path.join(root, 'ai', 'templates', 'working-summary.json');
+if (contextOptimizationRequired) {
+  if (!fs.existsSync(contextPolicyPath)) {
+    fail(CONTEXT_OPTIMIZATION_CAPABILITY + ' requires ai/core/context-policy.json');
+  }
+  if (!fs.existsSync(contextAssemblerLibPath)) {
+    fail(CONTEXT_OPTIMIZATION_CAPABILITY + ' requires ai/lib/context-assembler.mjs');
+  }
+  if (!fs.existsSync(contextPolicyDocPath)) {
+    fail(CONTEXT_OPTIMIZATION_CAPABILITY + ' requires ai/core/context-policy.md');
+  }
+  if (!fs.existsSync(workingSummaryTemplatePath)) {
+    fail(CONTEXT_OPTIMIZATION_CAPABILITY + ' requires ai/templates/working-summary.json');
+  }
+  if (fs.existsSync(contextPolicyPath)) {
+    try {
+      const contextPolicy = JSON.parse(fs.readFileSync(contextPolicyPath, 'utf8'));
+      for (const error of validateContextPolicy(contextPolicy)) {
+        fail('context policy ' + error);
+      }
+    } catch (error) {
+      fail('unable to parse context policy: ' + String(error.message ?? error));
     }
   }
 }

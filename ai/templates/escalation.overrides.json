@@ -1,0 +1,12 @@
+{
+  "schemaVersion": "1.0.0",
+  "description": "Optional project-specific escalation overrides. Copy to ai/project/escalation.overrides.json only when dynamic-escalation-v1 is enabled and project budgets or trigger maps must differ from ai/core/escalation-engine.json. Model candidates and complexity criteria remain owned by model-routing-v1.",
+  "budgets": {
+    "maxAttemptsPerStage": 3,
+    "maxModelEscalationsPerStage": 2,
+    "maxTotalEscalationsPerTask": 4,
+    "maxRepeatedIdenticalRoute": 1
+  },
+  "evidenceTriggers": [],
+  "failureCategoryMap": {}
+}

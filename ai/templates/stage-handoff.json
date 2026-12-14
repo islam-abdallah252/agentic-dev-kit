@@ -1,0 +1,68 @@
+{
+  "schemaVersion": "1.0.0",
+  "capability": "handoff-integrity-v1",
+  "taskId": "<filesystem-safe-task-id>",
+  "stageId": "implementer",
+  "agentId": "implementer",
+  "stageResult": "PASS",
+  "inputArtifacts": [
+    {
+      "schemaVersion": "1.0.0",
+      "relativePath": ".agentic/tasks/<task-id>/01-investigation.md",
+      "artifactType": "investigation-report",
+      "revision": "rev-1",
+      "sha256": "<sha256-of-actual-bytes>",
+      "classification": "required",
+      "producingStage": "task-investigator",
+      "taskId": "<filesystem-safe-task-id>",
+      "integrityNote": "sha256 verifies byte identity only; it does not prove semantic correctness or that an agent executed"
+    }
+  ],
+  "outputArtifacts": [
+    {
+      "schemaVersion": "1.0.0",
+      "relativePath": ".agentic/tasks/<task-id>/02-implementation.md",
+      "artifactType": "implementation-report",
+      "revision": "rev-1",
+      "sha256": "<sha256-of-actual-bytes>",
+      "classification": "required",
+      "producingStage": "implementer",
+      "taskId": "<filesystem-safe-task-id>",
+      "integrityNote": "sha256 verifies byte identity only; it does not prove semantic correctness or that an agent executed"
+    }
+  ],
+  "acceptanceCriteriaRefs": ["AC-1", "AC-2"],
+  "findings": [],
+  "unresolvedIssues": [],
+  "blockedReasons": [],
+  "verificationEvidence": [
+    {
+      "kind": "command-or-inspection-ref",
+      "summary": "Short pointer to evidence in the Markdown report; do not duplicate full outputs here"
+    }
+  ],
+  "provenance": {
+    "requestedModel": { "status": "unavailable" },
+    "resolvedModel": { "status": "unavailable" },
+    "requestedReasoningEffort": { "status": "unavailable" },
+    "resolvedReasoningEffort": { "status": "unavailable" },
+    "fallbackReason": { "status": "unavailable" },
+    "escalationReason": { "status": "unavailable" },
+    "runtimeSessionId": { "status": "unavailable" },
+    "startedAt": { "status": "unavailable" },
+    "endedAt": { "status": "unavailable" },
+    "usage": { "status": "unavailable" },
+    "notes": [
+      "resolvedModel and resolvedReasoningEffort are recorded only when the runtime exposes them",
+      "model identity must never be inferred from TOML declarations or parent configuration",
+      "usage metrics must never be invented",
+      "fallbackReason and escalationReason remain unavailable when model-routing did not apply them",
+      "When dynamic-escalation-v1 is enabled, attach additive escalationAudit distinguishing fallback versus escalation; do not invent runtime metadata"
+    ]
+  },
+  "markdownReportPath": ".agentic/tasks/<task-id>/02-implementation.md",
+  "notes": [
+    "Structured handoff references Markdown reports by path; it does not duplicate large report bodies",
+    "Keep existing handoff-v1 Markdown reports readable and compatible"
+  ]
+}

@@ -1,0 +1,200 @@
+{
+  "schemaVersion": "1.0.0",
+  "policyVersion": "1.0.0",
+  "capability": "model-routing-v1",
+  "description": "Versioned ADK model-routing policy. Decisions are separate from agent responsibilities. Candidate model IDs are policy defaults, not proof of runtime availability.",
+  "activation": {
+    "profileField": "workflowCapabilities",
+    "capability": "model-routing-v1",
+    "legacyBehavior": "Profiles without model-routing-v1 keep host runtime model inheritance. Possessing this file does not activate routing.",
+    "autoEnable": false,
+    "requires": ["handoff-v1", "verification-gates-v1", "agent-registry-v1"]
+  },
+  "authority": {
+    "policy": "ai/core/model-routing.json",
+    "selectionLibrary": "ai/lib/model-routing.mjs",
+    "projectOverrides": "ai/project/model-routing.overrides.json",
+    "projectOverridesTemplate": "ai/templates/model-routing.overrides.json",
+    "rule": "Generic ADK contracts stay in this file. Project-specific overrides merge without editing generic contracts. Spawn-time parent overrides may set model and effort for one invocation."
+  },
+  "runtimeVerification": {
+    "status": "NOT VERIFIED — CODEX RUNTIME UNAVAILABLE",
+    "candidateModelsOnly": true,
+    "note": "Do not treat candidate model IDs as available because they appear in this policy. Selection requires an explicit runtime catalog when the host supports catalog inspection."
+  },
+  "supportedReasoningEfforts": ["low", "medium", "high", "xhigh"],
+  "modelAvailabilityRequirement": "must-be-in-runtime-catalog-when-catalog-provided",
+  "silentSubstitution": "forbidden",
+  "midInvocationModelChange": "forbidden-unless-runtime-exposes-explicit-support",
+  "tokenTelemetry": {
+    "status": "unavailable-by-default",
+    "note": "ADK does not invent Token Usage. Record usage only when the host exposes it."
+  },
+  "projectOverrides": {
+    "relativePath": "ai/project/model-routing.overrides.json",
+    "optional": true,
+    "mergeRule": "Override agent entries replace matching agentId defaults entirely. Unknown agentIds are rejected. Complexity and escalation criteria may append by id without removing core criteria."
+  },
+  "complexityCriteria": [
+    {
+      "id": "cross-module-impact",
+      "description": "Change affects multiple modules, packages, or repositories."
+    },
+    {
+      "id": "cross-repository-impact",
+      "description": "Change requires coordinated edits or contracts across repositories."
+    },
+    {
+      "id": "security-sensitive",
+      "description": "Touches auth, secrets, permissions, cryptography, or trust boundaries."
+    },
+    {
+      "id": "architectural-decision",
+      "description": "Introduces or changes system architecture, public APIs, or long-lived design commitments."
+    },
+    {
+      "id": "database-or-migration",
+      "description": "Includes schema, migration, or durable data-shape changes."
+    },
+    {
+      "id": "concurrency-or-state-risk",
+      "description": "Involves concurrency, shared mutable state, races, or complex state machines."
+    },
+    {
+      "id": "repeated-implementation-failures",
+      "description": "The same implementation stage has failed repeatedly under the default routing."
+    },
+    {
+      "id": "ambiguous-review-findings",
+      "description": "Review findings are incomplete, contradictory, or cannot be classified safely."
+    },
+    {
+      "id": "incomplete-or-contradictory-evidence",
+      "description": "Required evidence is incomplete, conflicting, or insufficient for an independent decision."
+    },
+    {
+      "id": "complex-visual-or-accessibility",
+      "description": "UI work involves complex visual layout or accessibility verification beyond a bounded check."
+    }
+  ],
+  "escalationRules": {
+    "trigger": "Any matched escalation-eligible complexity criterion, or an explicit parent escalate request.",
+    "notTriggers": [
+      "task-length-alone",
+      "verbose-output-alone",
+      "preference-without-criterion"
+    ],
+    "effect": "Parent must start a new agent invocation or a new parent-controlled stage attempt with the escalation model and effort. An active agent must not claim it changed its own model unless the runtime exposes that operation.",
+    "recordField": "escalationReason"
+  },
+  "fallbackRules": {
+    "selection": "deterministic-first-available-in-fallbackSequence",
+    "catalogRequiredWhenProvided": true,
+    "unavailablePrimary": "try-fallbackSequence-in-order",
+    "unavailableAll": "BLOCKED",
+    "silentSubstitution": false,
+    "preserveRequestedModel": true,
+    "distinguishFromExecutionFailure": "Model unavailability is a routing BLOCKED outcome, not an agent execution FAIL."
+  },
+  "agents": {
+    "task-investigator": {
+      "defaultModel": "gpt-6-luna",
+      "defaultReasoningEffort": "medium",
+      "escalationModel": "gpt-6-sol",
+      "escalationReasoningEffort": "high",
+      "fallbackSequence": ["gpt-6-sol"],
+      "minimumRequiredCapabilities": ["reasoning", "repository-analysis"],
+      "availabilityRequirement": "must-be-in-runtime-catalog-when-catalog-provided",
+      "complexityEscalationCriteria": [
+        "cross-module-impact",
+        "cross-repository-impact",
+        "security-sensitive",
+        "architectural-decision",
+        "incomplete-or-contradictory-evidence"
+      ],
+      "routingRationale": "Candidate default favors a lighter investigator model for bounded scoping; escalate when scope, security, or evidence risk rises."
+    },
+    "implementer": {
+      "defaultModel": "gpt-6-sol",
+      "defaultReasoningEffort": "medium",
+      "escalationModel": "gpt-6-sol",
+      "escalationReasoningEffort": "high",
+      "fallbackSequence": ["gpt-6-luna"],
+      "minimumRequiredCapabilities": ["reasoning", "code-edit"],
+      "availabilityRequirement": "must-be-in-runtime-catalog-when-catalog-provided",
+      "complexityEscalationCriteria": [
+        "cross-module-impact",
+        "cross-repository-impact",
+        "security-sensitive",
+        "architectural-decision",
+        "database-or-migration",
+        "concurrency-or-state-risk",
+        "repeated-implementation-failures"
+      ],
+      "routingRationale": "Candidate default uses a stronger implementation model at medium effort; escalate effort for high-risk change classes or repeated failures."
+    },
+    "code-reviewer": {
+      "defaultModel": "gpt-6-sol",
+      "defaultReasoningEffort": "high",
+      "escalationModel": "gpt-6-sol",
+      "escalationReasoningEffort": "xhigh",
+      "fallbackSequence": ["gpt-6-luna"],
+      "minimumRequiredCapabilities": ["reasoning", "diff-review"],
+      "availabilityRequirement": "must-be-in-runtime-catalog-when-catalog-provided",
+      "complexityEscalationCriteria": [
+        "security-sensitive",
+        "architectural-decision",
+        "ambiguous-review-findings",
+        "incomplete-or-contradictory-evidence",
+        "concurrency-or-state-risk"
+      ],
+      "routingRationale": "Independent review defaults to high effort; escalate further when findings are ambiguous or the change is security/architecture sensitive."
+    },
+    "test-engineer": {
+      "defaultModel": "gpt-6-luna",
+      "defaultReasoningEffort": "medium",
+      "escalationModel": "gpt-6-sol",
+      "escalationReasoningEffort": "high",
+      "fallbackSequence": ["gpt-6-sol"],
+      "minimumRequiredCapabilities": ["reasoning", "command-execution-planning"],
+      "availabilityRequirement": "must-be-in-runtime-catalog-when-catalog-provided",
+      "complexityEscalationCriteria": [
+        "concurrency-or-state-risk",
+        "incomplete-or-contradictory-evidence",
+        "repeated-implementation-failures"
+      ],
+      "routingRationale": "Deterministic testing favors a lighter model for bounded command runs; escalate when evidence or failure patterns are complex."
+    },
+    "ui-reviewer": {
+      "defaultModel": "gpt-6-sol",
+      "defaultReasoningEffort": "medium",
+      "escalationModel": "gpt-6-sol",
+      "escalationReasoningEffort": "high",
+      "fallbackSequence": ["gpt-6-luna"],
+      "minimumRequiredCapabilities": ["reasoning", "ui-accessibility-review"],
+      "availabilityRequirement": "must-be-in-runtime-catalog-when-catalog-provided",
+      "complexityEscalationCriteria": [
+        "complex-visual-or-accessibility",
+        "incomplete-or-contradictory-evidence",
+        "ambiguous-review-findings"
+      ],
+      "routingRationale": "UI review defaults to medium effort on a stronger model; escalate for complex visual or accessibility issues."
+    },
+    "parent-final-verification": {
+      "defaultModel": "gpt-6-sol",
+      "defaultReasoningEffort": "high",
+      "escalationModel": "gpt-6-sol",
+      "escalationReasoningEffort": "xhigh",
+      "fallbackSequence": ["gpt-6-luna"],
+      "minimumRequiredCapabilities": ["reasoning", "independent-verification"],
+      "availabilityRequirement": "must-be-in-runtime-catalog-when-catalog-provided",
+      "complexityEscalationCriteria": [
+        "security-sensitive",
+        "architectural-decision",
+        "incomplete-or-contradictory-evidence",
+        "ambiguous-review-findings"
+      ],
+      "routingRationale": "Final verification uses a strong reasoning configuration matched to delivery risk; escalate when evidence integrity is contested."
+    }
+  }
+}

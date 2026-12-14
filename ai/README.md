@@ -4,7 +4,7 @@
 
 Core version: see `ai/CORE_VERSION`. The kit release version is the kit `package.json` `version`; those two values must match in this repository.
 
-Workflow activation is version-aware. A missing `workflowCapabilities` field is a legacy installation. `handoff-v1` enables `ai/core/handoff-contract.md`; `verification-gates-v1` together with it enables `ai/core/verification-gates.md`. New roles and gates are never inferred for an unupdated project.
+Workflow activation is version-aware. A missing `workflowCapabilities` field is a legacy installation. `handoff-v1` enables `ai/core/handoff-contract.md`; `verification-gates-v1` together with it enables `ai/core/verification-gates.md`; `agent-registry-v1` enables the declarative role contracts in `ai/core/agent-registry.json`; `orchestration-engine-v1` is an opt-in calculator for permitted workflow transitions; `handoff-integrity-v1` is an opt-in artifact-hash, structured-handoff, and final-verification integrity layer; `model-routing-v1` is an opt-in parent-controlled model and reasoning-effort policy; `dynamic-escalation-v1` is an opt-in escalation lifecycle and retry-control layer that requires `model-routing-v1`; `context-optimization-v1` is an opt-in context-assembly policy that requires `handoff-integrity-v1`. New roles and gates are never inferred for an unupdated project.
 
 ## Authority
 
@@ -14,6 +14,20 @@ Workflow activation is version-aware. A missing `workflowCapabilities` field is 
 | `ai/core/evidence.md` | Canonical check-evidence rules |
 | `ai/core/handoff-contract.md` | Canonical task artifact and agent handoff format |
 | `ai/core/verification-gates.md` | Entry, exit, progression, and rework gates |
+| `ai/core/agent-registry.json` | Authoritative machine-readable role identities and workflow contracts |
+| `ai/core/orchestration-engine.md` | Opt-in deterministic workflow decision contract |
+| `ai/lib/orchestration-engine.mjs` | Transition calculator used only when `orchestration-engine-v1` is enabled |
+| `ai/core/handoff-integrity.md` | Opt-in artifact identity, structured handoff, provenance, and final verification |
+| `ai/lib/handoff-integrity.mjs` | Integrity helpers used only when `handoff-integrity-v1` is enabled |
+| `ai/core/model-routing.json` | Opt-in versioned model-routing policy |
+| `ai/core/model-routing.md` | Opt-in model selection, escalation, and fallback contract |
+| `ai/lib/model-routing.mjs` | Routing helpers used only when `model-routing-v1` is enabled |
+| `ai/core/escalation-engine.json` | Opt-in versioned escalation lifecycle policy |
+| `ai/core/escalation-engine.md` | Opt-in escalation, retry, rework, and blocked decision contract |
+| `ai/lib/escalation-engine.mjs` | Escalation decision helpers used only when `dynamic-escalation-v1` is enabled |
+| `ai/core/context-policy.json` | Opt-in versioned context assembly policy |
+| `ai/core/context-policy.md` | Opt-in context package, AC dedup, budget, and working-summary contract |
+| `ai/lib/context-assembler.mjs` | Context package calculator used only when `context-optimization-v1` is enabled |
 | `ai/rules/git-and-delivery.md` | Canonical commit approval policy |
 | `ai/rules/minimal-implementation.md` | Canonical smallest-sufficient-solution policy |
 | `ai/project/profile.json` | This repository's configuration |
@@ -37,6 +51,8 @@ Compatibility pointers, not authorities:
 | `rules/ticket-branch.md` | Pointer kept for older references |
 
 If an adapter disagrees with `ai/core/` or `ai/rules/git-and-delivery.md`, follow the canonical file and report the drift.
+
+The registry and the Markdown role files have separate authority: the registry defines stable identities and structured contracts, while `ai/agents/` defines detailed behavioral instructions. Registry permission fields are instructional declarations, not guarantees of runtime isolation; host and parent configuration determine technical enforcement. Merely possessing registry, orchestration, integrity, model-routing, escalation, or context-optimization files does not activate them; profiles without those capabilities keep their existing behavior. `orchestration-engine-v1` calculates permitted transitions and resume/rework decisions only when explicitly enabled. `handoff-integrity-v1` adds byte-hash artifact identity and independent final verification only when explicitly enabled. `model-routing-v1` selects candidate models and efforts only when explicitly enabled and still requires host spawn support; it does not auto-enable for legacy consumers. `dynamic-escalation-v1` decides escalation, retry, rework, and blocked outcomes only when explicitly enabled; it builds on `model-routing-v1` and does not auto-enable for legacy consumers. `context-optimization-v1` calculates stage context packages only when explicitly enabled; it builds on `handoff-integrity-v1`, does not auto-enable for legacy consumers, and does not control host prompt assembly unless the adapter integration enforces packing. None of these capabilities spawn agents or migrate legacy Markdown task state automatically.
 
 ## Boundaries
 

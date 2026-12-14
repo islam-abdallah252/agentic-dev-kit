@@ -2,7 +2,7 @@
 
 ## Safe workflow activation
 
-Fresh installs and successful updates write `workflowCapabilities: ["handoff-v1", "verification-gates-v1"]`. A project without that field is legacy and continues using its installed lifecycle; new agents, files, and gates are not assumed.
+Fresh installs and successful updates write `workflowCapabilities: ["handoff-v1", "verification-gates-v1", "agent-registry-v1"]`. They also copy orchestration-engine, handoff-integrity, model-routing, escalation-engine, and context-optimization files, but they do **not** auto-enable `orchestration-engine-v1`, `handoff-integrity-v1`, `model-routing-v1`, `dynamic-escalation-v1`, or `context-optimization-v1`; enable those capabilities explicitly when the parent is ready to use them. A project without `workflowCapabilities` is legacy and continues using its installed lifecycle; new agents, files, and gates are not assumed.
 
 Updates are preflighted before managed files change. `ai/install/managed-state.json` records hashes from a successful install, while `ai/install/legacy-baselines.json` recognizes official supported 1.2.0 and 1.3.0 files. These hashes are ownership evidence, not a second version authority; `profile.coreVersion` remains authoritative. A differing file that does not match ownership evidence is preserved and reported as a conflict.
 

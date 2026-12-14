@@ -44,6 +44,8 @@ Launch each enabled phase with the Task tool. Set `subagent_type` to `task-inves
 
 The subagent does not see the parent conversation. When `handoff-v1` is enabled, pass the Context Handoff Contract minimum fields for the target phase from `ai/core/handoff-contract.md`, plus the required artifact paths; do not paste full prior reports. When `handoff-v1` is not enabled, put the user story, acceptance criteria, ticket ID when one exists, branch name, retrieved ticket text when retrieval ran, constraints, paths, and the prior verdict in the prompt.
 
+When `context-optimization-v1` is enabled, the parent may calculate a stage context package with `ai/lib/context-assembler.mjs` before Task prompts. Prefer AC IDs and artifact references over duplicating full report bodies. Distinguish the ADK context package from the prompt Cursor actually sends and from any runtime token metrics Cursor exposes. Do not invent token counts. Do not infer Codex context behavior from Cursor. When the capability is disabled, keep existing handoff behavior.
+
 Manual invocation also works: `/task-investigator`, `/implementer`, `/code-reviewer`, `/test-engineer`, `/ui-reviewer`.
 
 `code-reviewer` is `readonly: true`, which blocks that subagent from editing. It does not stop the parent or another subagent from editing. Cursor does not hard-lock the sequence. If a separate subagent was not launched, label the report **Single-agent fallback**.

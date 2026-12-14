@@ -615,6 +615,52 @@ export function runPortabilitySelfTest(sourceRoot) {
     check('bootstrap-writes-unknown-profile', installedProfile.tickets.provider, 'unknown');
     check('fresh-install-enables-handoff', installedProfile.workflowCapabilities.includes('handoff-v1'), true);
     check('fresh-install-enables-verification-gates', installedProfile.workflowCapabilities.includes('verification-gates-v1'), true);
+    check('fresh-install-enables-agent-registry', installedProfile.workflowCapabilities.includes('agent-registry-v1'), true);
+    check('fresh-install-copies-agent-registry', fs.existsSync(path.join(installed, 'ai', 'core', 'agent-registry.json')), true);
+    check('fresh-install-copies-orchestration-engine', fs.existsSync(path.join(installed, 'ai', 'lib', 'orchestration-engine.mjs')), true);
+    check('fresh-install-copies-task-state-json', fs.existsSync(path.join(installed, 'ai', 'templates', 'task-state.json')), true);
+    check('fresh-install-copies-handoff-integrity', fs.existsSync(path.join(installed, 'ai', 'lib', 'handoff-integrity.mjs')), true);
+    check('fresh-install-copies-stage-handoff-template', fs.existsSync(path.join(installed, 'ai', 'templates', 'stage-handoff.json')), true);
+    check('fresh-install-copies-model-routing-policy', fs.existsSync(path.join(installed, 'ai', 'core', 'model-routing.json')), true);
+    check('fresh-install-copies-model-routing-lib', fs.existsSync(path.join(installed, 'ai', 'lib', 'model-routing.mjs')), true);
+    check('fresh-install-copies-model-routing-doc', fs.existsSync(path.join(installed, 'ai', 'core', 'model-routing.md')), true);
+    check('fresh-install-copies-model-routing-self-test', fs.existsSync(path.join(installed, 'ai', 'model-routing-self-test.mjs')), true);
+    check('fresh-install-copies-escalation-policy', fs.existsSync(path.join(installed, 'ai', 'core', 'escalation-engine.json')), true);
+    check('fresh-install-copies-escalation-lib', fs.existsSync(path.join(installed, 'ai', 'lib', 'escalation-engine.mjs')), true);
+    check('fresh-install-copies-escalation-doc', fs.existsSync(path.join(installed, 'ai', 'core', 'escalation-engine.md')), true);
+    check('fresh-install-copies-escalation-self-test', fs.existsSync(path.join(installed, 'ai', 'escalation-engine-self-test.mjs')), true);
+    check('fresh-install-copies-escalation-overrides-template', fs.existsSync(path.join(installed, 'ai', 'templates', 'escalation.overrides.json')), true);
+    check('fresh-install-copies-context-policy', fs.existsSync(path.join(installed, 'ai', 'core', 'context-policy.json')), true);
+    check('fresh-install-copies-context-assembler-lib', fs.existsSync(path.join(installed, 'ai', 'lib', 'context-assembler.mjs')), true);
+    check('fresh-install-copies-context-policy-doc', fs.existsSync(path.join(installed, 'ai', 'core', 'context-policy.md')), true);
+    check('fresh-install-copies-context-assembler-self-test', fs.existsSync(path.join(installed, 'ai', 'context-assembler-self-test.mjs')), true);
+    check('fresh-install-copies-phase7-qualification-self-test', fs.existsSync(path.join(installed, 'ai', 'phase7-qualification-self-test.mjs')), true);
+    check('fresh-install-copies-working-summary-template', fs.existsSync(path.join(installed, 'ai', 'templates', 'working-summary.json')), true);
+    check(
+      'fresh-install-does-not-auto-enable-orchestration',
+      installedProfile.workflowCapabilities.includes('orchestration-engine-v1'),
+      false
+    );
+    check(
+      'fresh-install-does-not-auto-enable-handoff-integrity',
+      installedProfile.workflowCapabilities.includes('handoff-integrity-v1'),
+      false
+    );
+    check(
+      'fresh-install-does-not-auto-enable-model-routing',
+      installedProfile.workflowCapabilities.includes('model-routing-v1'),
+      false
+    );
+    check(
+      'fresh-install-does-not-auto-enable-dynamic-escalation',
+      installedProfile.workflowCapabilities.includes('dynamic-escalation-v1'),
+      false
+    );
+    check(
+      'fresh-install-does-not-auto-enable-context-optimization',
+      installedProfile.workflowCapabilities.includes('context-optimization-v1'),
+      false
+    );
     check('fresh-install-writes-managed-state', fs.existsSync(path.join(installed, 'ai', 'install', 'managed-state.json')), true);
     for (const field of [
       'previousInstalledVersion', 'newInstalledVersion', 'filesAdded', 'filesUpdated', 'filesPreserved',
@@ -858,6 +904,264 @@ export function runPortabilitySelfTest(sourceRoot) {
         .slice(0, 8);
       for (const line of relevant) console.log('  ' + line);
     }
+    const legacyProfileRoot = path.join(parent, 'legacy-profile-with-current-validator');
+    fs.cpSync(installed, legacyProfileRoot, { recursive: true });
+    const legacyCurrentProfilePath = path.join(legacyProfileRoot, 'ai', 'project', 'profile.json');
+    const legacyCurrentProfile = JSON.parse(fs.readFileSync(legacyCurrentProfilePath, 'utf8'));
+    legacyCurrentProfile.workflowCapabilities = legacyCurrentProfile.workflowCapabilities.filter(
+      (capability) => capability !== 'agent-registry-v1'
+    );
+    write(legacyProfileRoot, 'ai/project/profile.json', JSON.stringify(legacyCurrentProfile, null, 2) + '\n');
+    fs.rmSync(path.join(legacyProfileRoot, 'ai', 'core', 'agent-registry.json'));
+    const legacyCurrentValidation = spawnSync(process.execPath, [path.join('ai', 'validate.mjs')], {
+      cwd: legacyProfileRoot,
+      encoding: 'utf8',
+    });
+    check('legacy-profile-valid-without-agent-registry-capability', legacyCurrentValidation.status ?? 1, 0);
+    const orchestrationOptInRoot = path.join(parent, 'orchestration-opt-in');
+    fs.cpSync(installed, orchestrationOptInRoot, { recursive: true });
+    const orchestrationProfilePath = path.join(orchestrationOptInRoot, 'ai', 'project', 'profile.json');
+    const orchestrationProfile = JSON.parse(fs.readFileSync(orchestrationProfilePath, 'utf8'));
+    orchestrationProfile.workflowCapabilities = [
+      ...orchestrationProfile.workflowCapabilities.filter((capability) => capability !== 'orchestration-engine-v1'),
+      'orchestration-engine-v1',
+    ];
+    write(orchestrationOptInRoot, 'ai/project/profile.json', JSON.stringify(orchestrationProfile, null, 2) + '\n');
+    const orchestrationEnabledValidation = spawnSync(process.execPath, [path.join('ai', 'validate.mjs')], {
+      cwd: orchestrationOptInRoot,
+      encoding: 'utf8',
+    });
+    check('orchestration-capability-enabled-validates', orchestrationEnabledValidation.status ?? 1, 0);
+    const orchestrationMissingDepRoot = path.join(parent, 'orchestration-missing-dep');
+    fs.cpSync(installed, orchestrationMissingDepRoot, { recursive: true });
+    const orchestrationMissingProfilePath = path.join(orchestrationMissingDepRoot, 'ai', 'project', 'profile.json');
+    const orchestrationMissingProfile = JSON.parse(fs.readFileSync(orchestrationMissingProfilePath, 'utf8'));
+    orchestrationMissingProfile.workflowCapabilities = ['orchestration-engine-v1'];
+    write(orchestrationMissingDepRoot, 'ai/project/profile.json', JSON.stringify(orchestrationMissingProfile, null, 2) + '\n');
+    const orchestrationMissingValidation = spawnSync(process.execPath, [path.join('ai', 'validate.mjs')], {
+      cwd: orchestrationMissingDepRoot,
+      encoding: 'utf8',
+    });
+    check('orchestration-capability-requires-dependencies', (orchestrationMissingValidation.status ?? 0) !== 0, true);
+    const integrityOptInRoot = path.join(parent, 'handoff-integrity-opt-in');
+    fs.cpSync(installed, integrityOptInRoot, { recursive: true });
+    const integrityProfilePath = path.join(integrityOptInRoot, 'ai', 'project', 'profile.json');
+    const integrityProfile = JSON.parse(fs.readFileSync(integrityProfilePath, 'utf8'));
+    integrityProfile.workflowCapabilities = [
+      ...integrityProfile.workflowCapabilities.filter((capability) => capability !== 'handoff-integrity-v1'),
+      'handoff-integrity-v1',
+    ];
+    write(integrityOptInRoot, 'ai/project/profile.json', JSON.stringify(integrityProfile, null, 2) + '\n');
+    const integrityEnabledValidation = spawnSync(process.execPath, [path.join('ai', 'validate.mjs')], {
+      cwd: integrityOptInRoot,
+      encoding: 'utf8',
+    });
+    check('handoff-integrity-capability-enabled-validates', integrityEnabledValidation.status ?? 1, 0);
+    const integrityMissingDepRoot = path.join(parent, 'handoff-integrity-missing-dep');
+    fs.cpSync(installed, integrityMissingDepRoot, { recursive: true });
+    const integrityMissingProfilePath = path.join(integrityMissingDepRoot, 'ai', 'project', 'profile.json');
+    const integrityMissingProfile = JSON.parse(fs.readFileSync(integrityMissingProfilePath, 'utf8'));
+    integrityMissingProfile.workflowCapabilities = ['handoff-integrity-v1'];
+    write(integrityMissingDepRoot, 'ai/project/profile.json', JSON.stringify(integrityMissingProfile, null, 2) + '\n');
+    const integrityMissingValidation = spawnSync(process.execPath, [path.join('ai', 'validate.mjs')], {
+      cwd: integrityMissingDepRoot,
+      encoding: 'utf8',
+    });
+    check('handoff-integrity-capability-requires-dependencies', (integrityMissingValidation.status ?? 0) !== 0, true);
+    const integrityRollbackProfile = JSON.parse(fs.readFileSync(integrityProfilePath, 'utf8'));
+    integrityRollbackProfile.workflowCapabilities = integrityRollbackProfile.workflowCapabilities.filter(
+      (capability) => capability !== 'handoff-integrity-v1'
+    );
+    write(integrityOptInRoot, 'ai/project/profile.json', JSON.stringify(integrityRollbackProfile, null, 2) + '\n');
+    const integrityRollbackValidation = spawnSync(process.execPath, [path.join('ai', 'validate.mjs')], {
+      cwd: integrityOptInRoot,
+      encoding: 'utf8',
+    });
+    check('handoff-integrity-capability-rollback-validates', integrityRollbackValidation.status ?? 1, 0);
+    check(
+      'handoff-integrity-capability-rollback-removes-activation',
+      JSON.parse(fs.readFileSync(integrityProfilePath, 'utf8')).workflowCapabilities.includes('handoff-integrity-v1'),
+      false
+    );
+    const modelRoutingOptInRoot = path.join(parent, 'model-routing-opt-in');
+    fs.cpSync(installed, modelRoutingOptInRoot, { recursive: true });
+    const modelRoutingProfilePath = path.join(modelRoutingOptInRoot, 'ai', 'project', 'profile.json');
+    const modelRoutingProfile = JSON.parse(fs.readFileSync(modelRoutingProfilePath, 'utf8'));
+    modelRoutingProfile.workflowCapabilities = [
+      ...modelRoutingProfile.workflowCapabilities.filter((capability) => capability !== 'model-routing-v1'),
+      'model-routing-v1',
+    ];
+    write(modelRoutingOptInRoot, 'ai/project/profile.json', JSON.stringify(modelRoutingProfile, null, 2) + '\n');
+    const modelRoutingEnabledValidation = spawnSync(process.execPath, [path.join('ai', 'validate.mjs')], {
+      cwd: modelRoutingOptInRoot,
+      encoding: 'utf8',
+    });
+    check('model-routing-capability-enabled-validates', modelRoutingEnabledValidation.status ?? 1, 0);
+    const modelRoutingMissingDepRoot = path.join(parent, 'model-routing-missing-dep');
+    fs.cpSync(installed, modelRoutingMissingDepRoot, { recursive: true });
+    const modelRoutingMissingProfilePath = path.join(modelRoutingMissingDepRoot, 'ai', 'project', 'profile.json');
+    const modelRoutingMissingProfile = JSON.parse(fs.readFileSync(modelRoutingMissingProfilePath, 'utf8'));
+    modelRoutingMissingProfile.workflowCapabilities = ['model-routing-v1'];
+    write(modelRoutingMissingDepRoot, 'ai/project/profile.json', JSON.stringify(modelRoutingMissingProfile, null, 2) + '\n');
+    const modelRoutingMissingValidation = spawnSync(process.execPath, [path.join('ai', 'validate.mjs')], {
+      cwd: modelRoutingMissingDepRoot,
+      encoding: 'utf8',
+    });
+    check('model-routing-capability-requires-dependencies', (modelRoutingMissingValidation.status ?? 0) !== 0, true);
+    const modelRoutingRollbackProfile = JSON.parse(fs.readFileSync(modelRoutingProfilePath, 'utf8'));
+    modelRoutingRollbackProfile.workflowCapabilities = modelRoutingRollbackProfile.workflowCapabilities.filter(
+      (capability) => capability !== 'model-routing-v1'
+    );
+    write(modelRoutingOptInRoot, 'ai/project/profile.json', JSON.stringify(modelRoutingRollbackProfile, null, 2) + '\n');
+    const modelRoutingRollbackValidation = spawnSync(process.execPath, [path.join('ai', 'validate.mjs')], {
+      cwd: modelRoutingOptInRoot,
+      encoding: 'utf8',
+    });
+    check('model-routing-capability-rollback-validates', modelRoutingRollbackValidation.status ?? 1, 0);
+    check(
+      'model-routing-capability-rollback-removes-activation',
+      JSON.parse(fs.readFileSync(modelRoutingProfilePath, 'utf8')).workflowCapabilities.includes('model-routing-v1'),
+      false
+    );
+    const escalationOptInRoot = path.join(parent, 'dynamic-escalation-opt-in');
+    fs.cpSync(installed, escalationOptInRoot, { recursive: true });
+    const escalationProfilePath = path.join(escalationOptInRoot, 'ai', 'project', 'profile.json');
+    const escalationProfile = JSON.parse(fs.readFileSync(escalationProfilePath, 'utf8'));
+    escalationProfile.workflowCapabilities = [
+      ...escalationProfile.workflowCapabilities.filter(
+        (capability) => capability !== 'model-routing-v1' && capability !== 'dynamic-escalation-v1'
+      ),
+      'model-routing-v1',
+      'dynamic-escalation-v1',
+    ];
+    write(escalationOptInRoot, 'ai/project/profile.json', JSON.stringify(escalationProfile, null, 2) + '\n');
+    const escalationEnabledValidation = spawnSync(process.execPath, [path.join('ai', 'validate.mjs')], {
+      cwd: escalationOptInRoot,
+      encoding: 'utf8',
+    });
+    check('dynamic-escalation-capability-enabled-validates', escalationEnabledValidation.status ?? 1, 0);
+    const escalationMissingDepRoot = path.join(parent, 'dynamic-escalation-missing-dep');
+    fs.cpSync(installed, escalationMissingDepRoot, { recursive: true });
+    const escalationMissingProfilePath = path.join(escalationMissingDepRoot, 'ai', 'project', 'profile.json');
+    const escalationMissingProfile = JSON.parse(fs.readFileSync(escalationMissingProfilePath, 'utf8'));
+    escalationMissingProfile.workflowCapabilities = ['dynamic-escalation-v1'];
+    write(escalationMissingDepRoot, 'ai/project/profile.json', JSON.stringify(escalationMissingProfile, null, 2) + '\n');
+    const escalationMissingValidation = spawnSync(process.execPath, [path.join('ai', 'validate.mjs')], {
+      cwd: escalationMissingDepRoot,
+      encoding: 'utf8',
+    });
+    check('dynamic-escalation-capability-requires-dependencies', (escalationMissingValidation.status ?? 0) !== 0, true);
+    const escalationMissingRoutingRoot = path.join(parent, 'dynamic-escalation-missing-routing');
+    fs.cpSync(installed, escalationMissingRoutingRoot, { recursive: true });
+    const escalationMissingRoutingProfilePath = path.join(escalationMissingRoutingRoot, 'ai', 'project', 'profile.json');
+    const escalationMissingRoutingProfile = JSON.parse(fs.readFileSync(escalationMissingRoutingProfilePath, 'utf8'));
+    escalationMissingRoutingProfile.workflowCapabilities = [
+      'handoff-v1',
+      'verification-gates-v1',
+      'agent-registry-v1',
+      'dynamic-escalation-v1',
+    ];
+    write(
+      escalationMissingRoutingRoot,
+      'ai/project/profile.json',
+      JSON.stringify(escalationMissingRoutingProfile, null, 2) + '\n'
+    );
+    const escalationMissingRoutingValidation = spawnSync(process.execPath, [path.join('ai', 'validate.mjs')], {
+      cwd: escalationMissingRoutingRoot,
+      encoding: 'utf8',
+    });
+    check(
+      'dynamic-escalation-capability-requires-model-routing',
+      (escalationMissingRoutingValidation.status ?? 0) !== 0,
+      true
+    );
+    const escalationRollbackProfile = JSON.parse(fs.readFileSync(escalationProfilePath, 'utf8'));
+    escalationRollbackProfile.workflowCapabilities = escalationRollbackProfile.workflowCapabilities.filter(
+      (capability) => capability !== 'dynamic-escalation-v1'
+    );
+    write(escalationOptInRoot, 'ai/project/profile.json', JSON.stringify(escalationRollbackProfile, null, 2) + '\n');
+    const escalationRollbackValidation = spawnSync(process.execPath, [path.join('ai', 'validate.mjs')], {
+      cwd: escalationOptInRoot,
+      encoding: 'utf8',
+    });
+    check('dynamic-escalation-capability-rollback-validates', escalationRollbackValidation.status ?? 1, 0);
+    check(
+      'dynamic-escalation-capability-rollback-removes-activation',
+      JSON.parse(fs.readFileSync(escalationProfilePath, 'utf8')).workflowCapabilities.includes('dynamic-escalation-v1'),
+      false
+    );
+    const contextOptInRoot = path.join(parent, 'context-optimization-opt-in');
+    fs.cpSync(installed, contextOptInRoot, { recursive: true });
+    const contextProfilePath = path.join(contextOptInRoot, 'ai', 'project', 'profile.json');
+    const contextProfile = JSON.parse(fs.readFileSync(contextProfilePath, 'utf8'));
+    contextProfile.workflowCapabilities = [
+      ...contextProfile.workflowCapabilities.filter(
+        (capability) => capability !== 'handoff-integrity-v1' && capability !== 'context-optimization-v1'
+      ),
+      'handoff-integrity-v1',
+      'context-optimization-v1',
+    ];
+    write(contextOptInRoot, 'ai/project/profile.json', JSON.stringify(contextProfile, null, 2) + '\n');
+    const contextEnabledValidation = spawnSync(process.execPath, [path.join('ai', 'validate.mjs')], {
+      cwd: contextOptInRoot,
+      encoding: 'utf8',
+    });
+    check('context-optimization-capability-enabled-validates', contextEnabledValidation.status ?? 1, 0);
+    const contextMissingDepRoot = path.join(parent, 'context-optimization-missing-dep');
+    fs.cpSync(installed, contextMissingDepRoot, { recursive: true });
+    const contextMissingProfilePath = path.join(contextMissingDepRoot, 'ai', 'project', 'profile.json');
+    const contextMissingProfile = JSON.parse(fs.readFileSync(contextMissingProfilePath, 'utf8'));
+    contextMissingProfile.workflowCapabilities = ['context-optimization-v1'];
+    write(contextMissingDepRoot, 'ai/project/profile.json', JSON.stringify(contextMissingProfile, null, 2) + '\n');
+    const contextMissingValidation = spawnSync(process.execPath, [path.join('ai', 'validate.mjs')], {
+      cwd: contextMissingDepRoot,
+      encoding: 'utf8',
+    });
+    check('context-optimization-capability-requires-dependencies', (contextMissingValidation.status ?? 0) !== 0, true);
+    const contextMissingIntegrityRoot = path.join(parent, 'context-optimization-missing-integrity');
+    fs.cpSync(installed, contextMissingIntegrityRoot, { recursive: true });
+    const contextMissingIntegrityProfilePath = path.join(
+      contextMissingIntegrityRoot,
+      'ai',
+      'project',
+      'profile.json'
+    );
+    const contextMissingIntegrityProfile = JSON.parse(fs.readFileSync(contextMissingIntegrityProfilePath, 'utf8'));
+    contextMissingIntegrityProfile.workflowCapabilities = [
+      'handoff-v1',
+      'verification-gates-v1',
+      'agent-registry-v1',
+      'context-optimization-v1',
+    ];
+    write(
+      contextMissingIntegrityRoot,
+      'ai/project/profile.json',
+      JSON.stringify(contextMissingIntegrityProfile, null, 2) + '\n'
+    );
+    const contextMissingIntegrityValidation = spawnSync(process.execPath, [path.join('ai', 'validate.mjs')], {
+      cwd: contextMissingIntegrityRoot,
+      encoding: 'utf8',
+    });
+    check(
+      'context-optimization-capability-requires-handoff-integrity',
+      (contextMissingIntegrityValidation.status ?? 0) !== 0,
+      true
+    );
+    const contextRollbackProfile = JSON.parse(fs.readFileSync(contextProfilePath, 'utf8'));
+    contextRollbackProfile.workflowCapabilities = contextRollbackProfile.workflowCapabilities.filter(
+      (capability) => capability !== 'context-optimization-v1'
+    );
+    write(contextOptInRoot, 'ai/project/profile.json', JSON.stringify(contextRollbackProfile, null, 2) + '\n');
+    const contextRollbackValidation = spawnSync(process.execPath, [path.join('ai', 'validate.mjs')], {
+      cwd: contextOptInRoot,
+      encoding: 'utf8',
+    });
+    check('context-optimization-capability-rollback-validates', contextRollbackValidation.status ?? 1, 0);
+    check(
+      'context-optimization-capability-rollback-removes-activation',
+      JSON.parse(fs.readFileSync(contextProfilePath, 'utf8')).workflowCapabilities.includes('context-optimization-v1'),
+      false
+    );
     const validHandoffReport = [
       '# Investigation',
       '',
@@ -1120,6 +1424,27 @@ export function runPortabilitySelfTest(sourceRoot) {
       check('legacy-' + legacyLabel + '-new-version', legacyUpdate.newInstalledVersion, kitVersion);
       check('legacy-' + legacyLabel + '-activates-handoff', legacyAfter.workflowCapabilities.includes('handoff-v1'), true);
       check('legacy-' + legacyLabel + '-activates-gates', legacyAfter.workflowCapabilities.includes('verification-gates-v1'), true);
+      check('legacy-' + legacyLabel + '-activates-agent-registry', legacyAfter.workflowCapabilities.includes('agent-registry-v1'), true);
+      check('legacy-' + legacyLabel + '-adds-agent-registry',
+        fs.existsSync(path.join(legacyRoot, 'ai', 'core', 'agent-registry.json')), true);
+      check('legacy-' + legacyLabel + '-adds-orchestration-engine',
+        fs.existsSync(path.join(legacyRoot, 'ai', 'lib', 'orchestration-engine.mjs')), true);
+      check('legacy-' + legacyLabel + '-adds-handoff-integrity',
+        fs.existsSync(path.join(legacyRoot, 'ai', 'lib', 'handoff-integrity.mjs')), true);
+      check('legacy-' + legacyLabel + '-does-not-auto-enable-orchestration',
+        legacyAfter.workflowCapabilities.includes('orchestration-engine-v1'), false);
+      check('legacy-' + legacyLabel + '-does-not-auto-enable-handoff-integrity',
+        legacyAfter.workflowCapabilities.includes('handoff-integrity-v1'), false);
+      check('legacy-' + legacyLabel + '-does-not-auto-enable-model-routing',
+        legacyAfter.workflowCapabilities.includes('model-routing-v1'), false);
+      check('legacy-' + legacyLabel + '-adds-escalation-engine',
+        fs.existsSync(path.join(legacyRoot, 'ai', 'lib', 'escalation-engine.mjs')), true);
+      check('legacy-' + legacyLabel + '-does-not-auto-enable-dynamic-escalation',
+        legacyAfter.workflowCapabilities.includes('dynamic-escalation-v1'), false);
+      check('legacy-' + legacyLabel + '-adds-context-assembler',
+        fs.existsSync(path.join(legacyRoot, 'ai', 'lib', 'context-assembler.mjs')), true);
+      check('legacy-' + legacyLabel + '-does-not-auto-enable-context-optimization',
+        legacyAfter.workflowCapabilities.includes('context-optimization-v1'), false);
       check('legacy-' + legacyLabel + '-adds-investigator',
         fs.existsSync(path.join(legacyRoot, 'ai', 'agents', 'task-investigator.md')), true);
       const repeatedLegacyUpdate = install({ sourceRoot, targetRoot: legacyRoot, update: true });

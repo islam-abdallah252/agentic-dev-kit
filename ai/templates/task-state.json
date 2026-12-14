@@ -1,0 +1,108 @@
+{
+  "schemaVersion": "1.0.0",
+  "capability": "orchestration-engine-v1",
+  "taskId": "<filesystem-safe-task-id>",
+  "workflowCapabilities": [
+    "handoff-v1",
+    "verification-gates-v1",
+    "agent-registry-v1",
+    "orchestration-engine-v1"
+  ],
+  "currentStage": "task-investigator",
+  "currentStageExecutionStatus": "pending",
+  "finalTaskStatus": null,
+  "applicability": {
+    "uiReviewer": "pending",
+    "reason": null
+  },
+  "stages": {
+    "task-investigator": {
+      "status": "pending",
+      "agentId": null,
+      "revision": 0,
+      "inputArtifacts": [],
+      "outputArtifacts": [],
+      "inputRevisions": {},
+      "outputRevisions": {},
+      "startedAt": null,
+      "completedAt": null,
+      "invalidationReason": null,
+      "history": []
+    },
+    "implementer": {
+      "status": "pending",
+      "agentId": null,
+      "revision": 0,
+      "inputArtifacts": [],
+      "outputArtifacts": [],
+      "inputRevisions": {},
+      "outputRevisions": {},
+      "startedAt": null,
+      "completedAt": null,
+      "invalidationReason": null,
+      "history": []
+    },
+    "code-reviewer": {
+      "status": "pending",
+      "agentId": null,
+      "revision": 0,
+      "inputArtifacts": [],
+      "outputArtifacts": [],
+      "inputRevisions": {},
+      "outputRevisions": {},
+      "startedAt": null,
+      "completedAt": null,
+      "invalidationReason": null,
+      "history": []
+    },
+    "test-engineer": {
+      "status": "pending",
+      "agentId": null,
+      "revision": 0,
+      "inputArtifacts": [],
+      "outputArtifacts": [],
+      "inputRevisions": {},
+      "outputRevisions": {},
+      "startedAt": null,
+      "completedAt": null,
+      "invalidationReason": null,
+      "history": []
+    },
+    "ui-reviewer": {
+      "status": "pending",
+      "agentId": null,
+      "revision": 0,
+      "inputArtifacts": [],
+      "outputArtifacts": [],
+      "inputRevisions": {},
+      "outputRevisions": {},
+      "startedAt": null,
+      "completedAt": null,
+      "invalidationReason": null,
+      "history": []
+    },
+    "parent-final-verification": {
+      "status": "pending",
+      "agentId": null,
+      "revision": 0,
+      "inputArtifacts": [],
+      "outputArtifacts": [],
+      "inputRevisions": {},
+      "outputRevisions": {},
+      "startedAt": null,
+      "completedAt": null,
+      "invalidationReason": null,
+      "history": []
+    }
+  },
+  "reworkHistory": [],
+  "createdAt": null,
+  "updatedAt": null,
+  "notes": {
+    "markdownCompanion": "Preserve existing handoff-v1 Markdown artifacts including task-state.md. This JSON state is additive and is used only when orchestration-engine-v1 is enabled.",
+    "provenance": "Timestamps and runtime fields never prove execution by themselves. Immutable stage reports and supplied artifact revisions are evidence.",
+    "runtimeLimitation": "ADK calculates permitted transitions. The parent host spawns agents and persists artifacts.",
+    "dynamicEscalation": "When dynamic-escalation-v1 is enabled, parents may attach an additive escalation slice via ai/lib/escalation-engine.mjs helpers. Do not silently migrate legacy task states.",
+    "contextOptimization": "When context-optimization-v1 is enabled, parents may calculate stage context packages and working summaries via ai/lib/context-assembler.mjs. Packages are not host prompts and must not replace authoritative evidence."
+  }
+}

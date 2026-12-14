@@ -1,0 +1,386 @@
+{
+  "schemaVersion": "1.0.0",
+  "capability": "agent-registry-v1",
+  "description": "Machine-readable contracts for ADK workflow roles. This registry is declarative and does not implement orchestration.",
+  "authority": {
+    "contracts": "ai/core/agent-registry.json",
+    "behavioralInstructions": "ai/agents/*.md",
+    "runtimeAdapters": "ai/adapters/",
+    "rule": "The registry is authoritative for role identities and workflow contract fields; Markdown role files remain authoritative for detailed agent behavior."
+  },
+  "activation": {
+    "profileField": "workflowCapabilities",
+    "capability": "agent-registry-v1",
+    "legacyBehavior": "Profiles without agent-registry-v1 continue using their installed roles and lifecycle without requiring this registry.",
+    "orchestrationEffect": "none"
+  },
+  "statusVocabulary": {
+    "execution": ["PASS", "FAIL", "BLOCKED"],
+    "checks": ["PASSED", "FAILED", "NOT RUN", "BLOCKED", "NOT APPLICABLE"],
+    "finalTask": ["READY FOR QA", "BLOCKED", "NOT READY"],
+    "semantics": {
+      "skipped": "A stage that did not execute; it must have a recorded reason and is not a successful execution.",
+      "notApplicable": "A conditional stage that genuinely does not apply; recorded as the check status NOT APPLICABLE, never PASS.",
+      "blocked": "Execution could not proceed because required input, access, information, or an external dependency was unavailable.",
+      "failed": "Execution completed and found a task defect or an applicable check returned a failing result."
+    }
+  },
+  "permissionModel": {
+    "enforcement": "instructional-and-host-dependent",
+    "runtimeLimitation": "Role file-modification policies are agent instructions. Adapter sandbox settings may add enforcement, but parent Codex configuration can override them; the registry does not guarantee technical read-only isolation."
+  },
+  "modelRoutingPolicies": {
+    "inherit-runtime-default": {
+      "reference": "host runtime model inheritance",
+      "operative": false,
+      "description": "Default when model-routing-v1 is disabled. Preserves host runtime model inheritance. This registry entry does not select, escalate, or fall back between models."
+    },
+    "model-routing-v1": {
+      "reference": "ai/core/model-routing.json",
+      "operative": false,
+      "description": "Points at the Phase 4 routing policy. Selection is performed only by ai/lib/model-routing.mjs when model-routing-v1 is enabled in the project profile. The registry itself remains non-operative."
+    },
+    "dynamic-escalation-v1": {
+      "reference": "ai/core/escalation-engine.json",
+      "operative": false,
+      "description": "Points at the Phase 5 escalation lifecycle policy. Decisions are performed only by ai/lib/escalation-engine.mjs when dynamic-escalation-v1 is enabled. The registry itself remains non-operative and does not spawn escalated invocations."
+    },
+    "context-optimization-v1": {
+      "reference": "ai/core/context-policy.json",
+      "operative": false,
+      "description": "Points at the Phase 6 context assembly policy. Packages are calculated only by ai/lib/context-assembler.mjs when context-optimization-v1 is enabled. The registry itself remains non-operative and does not assemble host prompts."
+    }
+  },
+  "roles": [
+    {
+      "id": "task-investigator",
+      "displayName": "Task Investigator",
+      "description": "Investigates requirements and repository evidence and produces the smallest sufficient implementation plan.",
+      "responsibility": "Establish scope, acceptance criteria, affected areas, risks, dependencies, and a verified implementation plan.",
+      "outOfScope": ["implementation edits", "test edits", "configuration edits", "instruction edits", "final delivery status"],
+      "ownership": "custom-agent",
+      "instructionPath": "ai/agents/task-investigator.md",
+      "customAgentConfigPath": ".codex/agents/task-investigator.toml",
+      "executionPolicy": {
+        "type": "conditional",
+        "condition": "Required by the complete verification workflow when handoff-v1 and verification-gates-v1 are active."
+      },
+      "inputs": {
+        "required": [
+          { "name": "requirements", "artifactType": "requirements-text" },
+          { "name": "repository", "artifactType": "repository-access" },
+          { "name": "project-context", "artifactType": "project-profile-or-kit-source-mode" }
+        ],
+        "requiredWhen": [
+          {
+            "condition": "handoff-v1 is active",
+            "artifacts": [{ "name": "handoff-contract", "artifactType": "workflow-contract" }]
+          }
+        ],
+        "optional": []
+      },
+      "outputs": {
+        "required": [{ "name": "investigation-report", "artifactType": "investigation-report" }],
+        "requiredWhen": [
+          {
+            "condition": "handoff-v1 is active",
+            "artifacts": [{ "name": "task-state-update", "artifactType": "task-state" }]
+          }
+        ],
+        "optional": []
+      },
+      "allowedExecutionStatuses": ["PASS", "FAIL", "BLOCKED"],
+      "handoff": {
+        "onPass": "implementer",
+        "onFail": null,
+        "onBlocked": null,
+        "requirements": ["evidence-backed investigation report", "recorded assumptions", "affected paths and risks"]
+      },
+      "verificationEvidence": ["inspected file references", "acceptance-criteria mapping", "dependency and risk findings"],
+      "dependencies": [],
+      "allowedPredecessorStages": [],
+      "permissions": { "productionCode": "prohibited", "testFiles": "prohibited", "enforcement": "instructional-policy" },
+      "runtimeCapabilities": ["repository-read", "git-read"],
+      "modelRoutingPolicyRef": "inherit-runtime-default"
+    },
+    {
+      "id": "implementer",
+      "displayName": "Implementer",
+      "description": "Implements the requested change without declaring the task complete.",
+      "responsibility": "Make the smallest sufficient production, test, configuration, or instruction changes authorized by the task.",
+      "outOfScope": ["independent code review", "authoritative post-review verification", "final delivery status"],
+      "ownership": "custom-agent",
+      "instructionPath": "ai/agents/implementer.md",
+      "customAgentConfigPath": ".codex/agents/implementer.toml",
+      "executionPolicy": { "type": "mandatory", "condition": "Every task that requires implementation in the selected workflow." },
+      "inputs": {
+        "required": [
+          { "name": "requirements", "artifactType": "requirements-text" },
+          { "name": "constraints", "artifactType": "task-constraints" }
+        ],
+        "requiredWhen": [
+          {
+            "condition": "handoff-v1 is active",
+            "artifacts": [
+              { "name": "task-state", "artifactType": "task-state" },
+              { "name": "investigation-report", "artifactType": "investigation-report" }
+            ]
+          }
+        ],
+        "optional": [{ "name": "rework-findings", "artifactType": "review-or-test-findings" }]
+      },
+      "outputs": {
+        "required": [
+          { "name": "implementation-diff", "artifactType": "git-diff" },
+          { "name": "implementation-report", "artifactType": "implementation-report" }
+        ],
+        "requiredWhen": [
+          {
+            "condition": "handoff-v1 is active",
+            "artifacts": [{ "name": "task-state-update", "artifactType": "task-state" }]
+          }
+        ],
+        "optional": [{ "name": "smoke-evidence", "artifactType": "non-authoritative-check-evidence" }]
+      },
+      "allowedExecutionStatuses": ["PASS", "FAIL", "BLOCKED"],
+      "handoff": {
+        "onPass": "code-reviewer",
+        "onFail": null,
+        "onBlocked": null,
+        "requirements": ["changed-file list", "requirements coverage", "actual diff", "known risks"]
+      },
+      "verificationEvidence": ["actual git diff", "changed-file list", "optional smoke commands with exit codes"],
+      "dependencies": [{ "roleId": "task-investigator", "condition": "when the complete verification workflow is active" }],
+      "allowedPredecessorStages": ["task-investigator"],
+      "permissions": { "productionCode": "allowed", "testFiles": "allowed", "enforcement": "instructional-policy" },
+      "runtimeCapabilities": ["repository-read", "workspace-write", "git-read", "command-execution"],
+      "modelRoutingPolicyRef": "inherit-runtime-default"
+    },
+    {
+      "id": "code-reviewer",
+      "displayName": "Code Reviewer",
+      "description": "Independently reviews the completed implementation diff and relevant source.",
+      "responsibility": "Find requirement defects, regressions, architectural drift, and unnecessary changes using the actual diff as evidence.",
+      "outOfScope": ["implementation edits", "test edits", "authoritative test execution", "final delivery status"],
+      "ownership": "custom-agent",
+      "instructionPath": "ai/agents/code-reviewer.md",
+      "customAgentConfigPath": ".codex/agents/code-reviewer.toml",
+      "executionPolicy": { "type": "mandatory", "condition": "After implementation completes in every selected workflow." },
+      "inputs": {
+        "required": [
+          { "name": "requirements", "artifactType": "requirements-text" },
+          { "name": "implementation-diff", "artifactType": "git-diff" }
+        ],
+        "requiredWhen": [
+          {
+            "condition": "handoff-v1 is active",
+            "artifacts": [
+              { "name": "task-state", "artifactType": "task-state" },
+              { "name": "investigation-report", "artifactType": "investigation-report" },
+              { "name": "implementation-report", "artifactType": "implementation-report" }
+            ]
+          }
+        ],
+        "optional": [{ "name": "recorded-assumptions", "artifactType": "assumption-list" }]
+      },
+      "outputs": {
+        "required": [{ "name": "code-review-report", "artifactType": "code-review-report" }],
+        "requiredWhen": [
+          {
+            "condition": "handoff-v1 is active",
+            "artifacts": [{ "name": "task-state-update", "artifactType": "task-state" }]
+          }
+        ],
+        "optional": []
+      },
+      "allowedExecutionStatuses": ["PASS", "FAIL", "BLOCKED"],
+      "handoff": {
+        "onPass": "test-engineer",
+        "onFail": "implementer",
+        "onBlocked": null,
+        "requirements": ["file and line findings", "acceptance-criteria coverage", "explicit verdict", "inspected diff and files"]
+      },
+      "verificationEvidence": ["actual diff inspection", "relevant source inspection", "file and line references"],
+      "dependencies": [{ "roleId": "implementer", "condition": "always" }],
+      "allowedPredecessorStages": ["implementer"],
+      "permissions": { "productionCode": "prohibited", "testFiles": "prohibited", "enforcement": "instructional-policy" },
+      "runtimeCapabilities": ["repository-read", "git-read"],
+      "modelRoutingPolicyRef": "inherit-runtime-default"
+    },
+    {
+      "id": "test-engineer",
+      "displayName": "Test Engineer",
+      "description": "Independently performs authoritative post-review verification.",
+      "responsibility": "Select and execute every applicable project-profile check after a passing review and report exact evidence.",
+      "outOfScope": ["production-code edits", "code-review verdict", "rendered UI verdict", "final delivery status"],
+      "ownership": "custom-agent",
+      "instructionPath": "ai/agents/test-engineer.md",
+      "customAgentConfigPath": ".codex/agents/test-engineer.toml",
+      "executionPolicy": { "type": "mandatory", "condition": "After Code Reviewer PASS in every selected workflow." },
+      "inputs": {
+        "required": [
+          { "name": "requirements", "artifactType": "requirements-text" },
+          { "name": "passing-code-review-verdict", "artifactType": "stage-verdict" },
+          { "name": "changed-files", "artifactType": "changed-file-list" }
+        ],
+        "requiredWhen": [
+          {
+            "condition": "handoff-v1 is active",
+            "artifacts": [
+              { "name": "task-state", "artifactType": "task-state" },
+              { "name": "investigation-report", "artifactType": "investigation-report" },
+              { "name": "implementation-report", "artifactType": "implementation-report" },
+              { "name": "code-review-report", "artifactType": "code-review-report" }
+            ]
+          }
+        ],
+        "optional": [{ "name": "risk-hints", "artifactType": "risk-list" }]
+      },
+      "outputs": {
+        "required": [{ "name": "test-report", "artifactType": "test-report" }],
+        "requiredWhen": [
+          {
+            "condition": "handoff-v1 is active",
+            "artifacts": [{ "name": "task-state-update", "artifactType": "task-state" }]
+          }
+        ],
+        "optional": [{ "name": "test-file-changes", "artifactType": "git-diff" }]
+      },
+      "allowedExecutionStatuses": ["PASS", "FAIL", "BLOCKED"],
+      "handoff": {
+        "onPass": null,
+        "onFail": "implementer",
+        "onBlocked": null,
+        "conditionalRoutePolicy": "mutually-exclusive-exhaustive",
+        "conditionalRoutes": [
+          { "condition": "UI impact is confirmed", "target": "ui-reviewer" },
+          { "condition": "UI impact is not confirmed", "target": "parent-final-verification" }
+        ],
+        "requirements": ["selection rationale", "exact commands", "exit codes", "check statuses", "untested criteria"]
+      },
+      "verificationEvidence": ["exact commands", "exit codes", "concise relevant output", "acceptance-criteria verification"],
+      "dependencies": [{ "roleId": "code-reviewer", "condition": "always" }],
+      "allowedPredecessorStages": ["code-reviewer"],
+      "permissions": { "productionCode": "prohibited", "testFiles": "allowed", "enforcement": "instructional-policy" },
+      "runtimeCapabilities": ["repository-read", "test-file-write", "command-execution", "git-read"],
+      "modelRoutingPolicyRef": "inherit-runtime-default"
+    },
+    {
+      "id": "ui-reviewer",
+      "displayName": "UI Reviewer",
+      "description": "Conditionally verifies rendered UI after test verification passes.",
+      "responsibility": "Inspect the rendered application for required visual, responsive, interaction, translation, RTL, and console behavior.",
+      "outOfScope": ["implementation edits", "test edits", "non-UI tasks", "final delivery status"],
+      "ownership": "custom-agent",
+      "instructionPath": "ai/agents/ui-reviewer.md",
+      "customAgentConfigPath": ".codex/agents/ui-reviewer.toml",
+      "executionPolicy": { "type": "conditional", "condition": "Only when investigation confirms frontend or UI impact; otherwise NOT APPLICABLE." },
+      "inputs": {
+        "required": [
+          { "name": "ui-impact-classification", "artifactType": "investigation-finding" },
+          { "name": "passing-test-verdict", "artifactType": "stage-verdict" },
+          { "name": "rendered-application", "artifactType": "runtime-ui" }
+        ],
+        "requiredWhen": [
+          {
+            "condition": "handoff-v1 is active",
+            "artifacts": [
+              { "name": "task-state", "artifactType": "task-state" },
+              { "name": "investigation-report", "artifactType": "investigation-report" },
+              { "name": "implementation-report", "artifactType": "implementation-report" },
+              { "name": "code-review-report", "artifactType": "code-review-report" },
+              { "name": "test-report", "artifactType": "test-report" }
+            ]
+          }
+        ],
+        "optional": [{ "name": "referenced-design", "artifactType": "design-reference" }]
+      },
+      "outputs": {
+        "required": [{ "name": "ui-verification-report", "artifactType": "ui-verification-report" }],
+        "requiredWhen": [
+          {
+            "condition": "handoff-v1 is active",
+            "artifacts": [{ "name": "task-state-update", "artifactType": "task-state" }]
+          }
+        ],
+        "optional": [{ "name": "design-comparison-evidence", "artifactType": "visual-evidence" }]
+      },
+      "allowedExecutionStatuses": ["PASS", "FAIL", "BLOCKED"],
+      "handoff": {
+        "onPass": "parent-final-verification",
+        "onFail": "implementer",
+        "onBlocked": null,
+        "requirements": ["direct rendered evidence", "visual findings", "acceptance-criteria results"]
+      },
+      "verificationEvidence": ["direct rendered inspection", "visual evidence", "console evidence when inspected", "design evidence when accessible"],
+      "dependencies": [{ "roleId": "test-engineer", "condition": "when UI impact is confirmed" }],
+      "allowedPredecessorStages": ["test-engineer"],
+      "permissions": { "productionCode": "prohibited", "testFiles": "prohibited", "enforcement": "instructional-policy" },
+      "runtimeCapabilities": ["repository-read", "rendered-ui-access"],
+      "modelRoutingPolicyRef": "inherit-runtime-default"
+    },
+    {
+      "id": "parent-final-verification",
+      "displayName": "Parent Final Verification",
+      "description": "Parent responsibility that applies the final delivery gate after all required stages pass.",
+      "responsibility": "Verify artifact traceability, required gate results, acceptance-criteria coverage, and assign the final task status.",
+      "outOfScope": ["custom-agent spawning identity", "implementation edits", "test edits", "model routing"],
+      "ownership": "parent-responsibility",
+      "instructionPath": "ai/core/lifecycle.md",
+      "customAgentConfigPath": null,
+      "executionPolicy": { "type": "mandatory", "condition": "After every applicable prior stage has an evidence-backed PASS." },
+      "inputs": {
+        "required": [
+          { "name": "requirements", "artifactType": "requirements-text" },
+          { "name": "passing-gates", "artifactType": "stage-verdict-set" }
+        ],
+        "requiredWhen": [
+          {
+            "condition": "handoff-v1 is active",
+            "artifacts": [
+              { "name": "task-state", "artifactType": "task-state" },
+              { "name": "investigation-report", "artifactType": "investigation-report" },
+              { "name": "implementation-report", "artifactType": "implementation-report" },
+              { "name": "code-review-report", "artifactType": "code-review-report" },
+              { "name": "test-report", "artifactType": "test-report" }
+            ]
+          },
+          {
+            "condition": "handoff-v1 is active and UI review is applicable",
+            "artifacts": [{ "name": "ui-verification-report", "artifactType": "ui-verification-report" }]
+          }
+        ],
+        "optional": []
+      },
+      "outputs": {
+        "required": [
+          { "name": "delivery-report", "artifactType": "delivery-report" },
+          { "name": "final-task-status", "artifactType": "final-task-status" }
+        ],
+        "requiredWhen": [
+          {
+            "condition": "handoff-v1 is active",
+            "artifacts": [{ "name": "task-state-update", "artifactType": "task-state" }]
+          }
+        ],
+        "optional": [{ "name": "improvement-proposals", "artifactType": "improvement-proposal-list" }]
+      },
+      "allowedExecutionStatuses": ["PASS", "FAIL", "BLOCKED"],
+      "handoff": {
+        "onPass": null,
+        "onFail": "implementer",
+        "onBlocked": null,
+        "requirements": ["all applicable gates passed", "no open task blockers or defects", "final status rationale"]
+      },
+      "verificationEvidence": ["prior immutable reports", "exact check evidence", "complete diff and Git-state inspection", "acceptance-criteria status"],
+      "dependencies": [
+        { "roleId": "test-engineer", "condition": "always" },
+        { "roleId": "ui-reviewer", "condition": "when UI impact is confirmed" }
+      ],
+      "allowedPredecessorStages": ["test-engineer", "ui-reviewer"],
+      "permissions": { "productionCode": "prohibited", "testFiles": "prohibited", "enforcement": "instructional-policy" },
+      "runtimeCapabilities": ["repository-read", "git-read", "artifact-read"],
+      "modelRoutingPolicyRef": "inherit-runtime-default"
+    }
+  ]
+}

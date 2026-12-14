@@ -19,6 +19,13 @@ const portablePaths = [
   'ai/CORE_VERSION',
   'ai/README.md',
   'ai/validate.mjs',
+  'ai/agent-registry-self-test.mjs',
+  'ai/orchestration-engine-self-test.mjs',
+  'ai/handoff-integrity-self-test.mjs',
+  'ai/model-routing-self-test.mjs',
+  'ai/escalation-engine-self-test.mjs',
+  'ai/context-assembler-self-test.mjs',
+  'ai/phase7-qualification-self-test.mjs',
   'ai/portability-self-test.mjs',
   'ai/core',
   'ai/agents',
@@ -62,19 +69,20 @@ const cursorTemplates = [
   ['ai/templates/cursor/agents/ui-reviewer.md', '.cursor/agents/ui-reviewer.md', null],
 ];
 
-const workflowCapabilities = ['handoff-v1', 'verification-gates-v1'];
+const workflowCapabilities = ['handoff-v1', 'verification-gates-v1', 'agent-registry-v1'];
 const stateRelative = 'ai/install/managed-state.json';
 const reportRelative = 'ai/install/conflict-report.json';
 const journalRelative = 'ai/install/update-journal.json';
 const requiredSourceFiles = [
-  'ai/CORE_VERSION', 'ai/README.md', 'ai/validate.mjs', 'ai/portability-self-test.mjs',
+  'ai/CORE_VERSION', 'ai/README.md', 'ai/validate.mjs', 'ai/agent-registry-self-test.mjs', 'ai/orchestration-engine-self-test.mjs', 'ai/handoff-integrity-self-test.mjs', 'ai/model-routing-self-test.mjs', 'ai/escalation-engine-self-test.mjs', 'ai/context-assembler-self-test.mjs', 'ai/phase7-qualification-self-test.mjs', 'ai/portability-self-test.mjs',
   'ai/core/README.md', 'ai/core/lifecycle.md', 'ai/core/issue-tracker.md', 'ai/core/evidence.md',
-  'ai/core/handoff-contract.md', 'ai/core/verification-gates.md', 'ai/agents/task-investigator.md',
+  'ai/core/agent-registry.json', 'ai/core/model-routing.json', 'ai/core/escalation-engine.json', 'ai/core/context-policy.json', 'ai/lib/agent-registry.mjs', 'ai/lib/orchestration-engine.mjs', 'ai/lib/handoff-integrity.mjs', 'ai/lib/model-routing.mjs', 'ai/lib/escalation-engine.mjs', 'ai/lib/context-assembler.mjs',
+  'ai/core/handoff-contract.md', 'ai/core/verification-gates.md', 'ai/core/orchestration-engine.md', 'ai/core/handoff-integrity.md', 'ai/core/model-routing.md', 'ai/core/escalation-engine.md', 'ai/core/context-policy.md', 'ai/agents/task-investigator.md',
   'ai/agents/implementer.md', 'ai/agents/code-reviewer.md', 'ai/agents/test-engineer.md', 'ai/agents/ui-reviewer.md',
   'ai/adapters/cursor.md', 'ai/adapters/codex.md', 'ai/adapters/chatgpt.md', 'ai/adapters/generic.md',
   'ai/install/bootstrap.mjs', 'ai/install/cli.mjs', 'ai/install/legacy-baselines.json',
   'ai/install/README.md', 'ai/install/QUICKSTART.md', 'ai/install/task-branch-guard.mjs',
-  'ai/project/SCHEMA.md', 'ai/templates/task-state.md', 'ai/workflows/development-lifecycle.md',
+  'ai/project/SCHEMA.md', 'ai/templates/task-state.md', 'ai/templates/task-state.json', 'ai/templates/stage-handoff.json', 'ai/templates/context-manifest.json', 'ai/templates/working-summary.json', 'ai/templates/model-routing.overrides.json', 'ai/templates/escalation.overrides.json', 'ai/workflows/development-lifecycle.md',
   'ai/rules/project-context.md', 'ai/rules/angular-typescript.md', 'ai/rules/ui-html.md', 'ai/rules/ui-scss.md',
   'ai/rules/testing-and-quality.md', 'ai/rules/jira-and-branch.md', 'ai/rules/git-and-delivery.md',
   'ai/rules/minimal-implementation.md', 'ai/discovery/discover.mjs', 'ai/discovery/generate-profile.mjs',

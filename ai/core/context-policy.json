@@ -1,0 +1,367 @@
+{
+  "schemaVersion": "1.0.0",
+  "policyVersion": "1.0.0",
+  "capability": "context-optimization-v1",
+  "description": "Versioned ADK context assembly policy. Calculates stage-specific context packages from registry contracts, context manifests, task state, and stage handoffs. Does not control host prompt assembly or invent token counts.",
+  "activation": {
+    "profileField": "workflowCapabilities",
+    "capability": "context-optimization-v1",
+    "legacyBehavior": "Profiles without context-optimization-v1 keep existing handoff, integrity, and lifecycle context behavior. Possessing this file does not activate context optimization.",
+    "autoEnable": false,
+    "requires": [
+      "handoff-v1",
+      "verification-gates-v1",
+      "agent-registry-v1",
+      "handoff-integrity-v1"
+    ],
+    "recommendedWith": [
+      "orchestration-engine-v1"
+    ]
+  },
+  "authority": {
+    "policy": "ai/core/context-policy.json",
+    "assemblyLibrary": "ai/lib/context-assembler.mjs",
+    "contextManifest": "ai/templates/context-manifest.json",
+    "handoffIntegrity": "ai/lib/handoff-integrity.mjs",
+    "agentRegistry": "ai/core/agent-registry.json",
+    "rule": "Generic ADK context contracts stay in this file. Do not hardcode consumer project paths into core. The assembler calculates packages; the host runtime assembles prompts."
+  },
+  "runtimeVerification": {
+    "status": "NOT VERIFIED — CODEX RUNTIME UNAVAILABLE",
+    "note": "Policy tests use fixtures and explicitly labeled mock token measurements. They do not prove Cursor or Codex prompt packing, real token savings, or identical context APIs across hosts."
+  },
+  "distinctions": {
+    "contextPackage": "Deterministic ADK calculation of references, summaries, inclusion reasons, and missing/overflow status for a stage.",
+    "hostPrompt": "What the parent runtime actually sends. ADK does not control this unless the adapter integration enforces it.",
+    "runtimeTokenUsage": "Host-reported usage metrics when available. Never invent Token Usage. Distinguish estimatedSize from actualTokenCounts."
+  },
+  "acceptanceCriteria": {
+    "canonicalArtifactRef": "requirements-acceptance-criteria",
+    "idPattern": "^AC-[A-Za-z0-9._-]+$",
+    "passRelevantIdsToStages": true,
+    "avoidFullAcDuplicationInHandoffs": true,
+    "detectMissingOrUnknownRefs": true,
+    "legacyInlineDescriptionsSupported": true,
+    "summariesAreNotAuthoritative": true,
+    "doNotSilentlyRewriteHistoricalReports": true,
+    "traceabilityRequired": "Every applicable AC ID must map to implementation and verification evidence refs when those stages have completed."
+  },
+  "evidencePreservation": {
+    "fullEvidenceRemainsInOriginalArtifacts": true,
+    "packagesMayContainSummariesAndReferences": true,
+    "summariesAreWorkingAidsOnly": true,
+    "neverReplaceRequiredArtifactWithUnverifiedSummary": true,
+    "noCriticalRequirementRemovedToSaveTokens": true,
+    "roleAccess": {
+      "code-reviewer": ["actual-diff-reference", "relevant-source-paths", "applicable-ac-ids"],
+      "test-engineer": ["exact-commands", "outputs", "exit-codes", "failure-evidence-refs"],
+      "ui-reviewer": ["rendered-evidence-refs", "applicable-ac-ids"],
+      "implementer": ["sufficient-source-context-refs", "applicable-ac-ids", "prior-findings-on-rework"],
+      "parent-final-verification": ["original-evidence-artifacts", "all-applicable-stage-reports"]
+    }
+  },
+  "budget": {
+    "preferredMaxTokens": null,
+    "unit": "tokens",
+    "requiresMeasurableData": true,
+    "distinguishEstimatedFromActual": true,
+    "preserveAllMandatoryContext": true,
+    "omitOptionalByDeterministicPriority": true,
+    "mandatoryOverflow": "BLOCKED",
+    "requireExplicitParentInterventionOnMandatoryOverflow": true,
+    "recordOmittedOptionalContext": true,
+    "neverSilentlyTruncateRequiredEvidence": true,
+    "noInventedTokenCounts": true,
+    "noMonetaryBudgetsWithoutTelemetry": true
+  },
+  "missingContextRules": {
+    "requiredMissing": "BLOCKED",
+    "optionalMissing": "omit-and-record",
+    "unknownAcceptanceCriteriaId": "report-error",
+    "legacyInlineWithoutIds": "accept-with-legacy-mode"
+  },
+  "workingSummary": {
+    "schemaVersion": "1.0.0",
+    "fields": [
+      "taskId",
+      "goal",
+      "currentStage",
+      "workflowStatus",
+      "relevantDecisions",
+      "openBlockers",
+      "latestValidArtifactRefs",
+      "currentRevision",
+      "nextPermittedAction"
+    ],
+    "mustNotDuplicateFullReports": true,
+    "mustNotReplaceImmutableEvidence": true,
+    "reproducibleFromAuthoritativeArtifacts": true,
+    "staleSummaryDetection": true,
+    "regenerateWhenStale": true
+  },
+  "defaultExclusions": [
+    "full prior report bodies when artifact path and identity are sufficient",
+    "unrelated repository trees outside stage scope hints",
+    "duplicate acceptance-criteria full text when stable AC IDs are available",
+    "unverifiable conversation summaries as evidence"
+  ],
+  "agents": {
+    "task-investigator": {
+      "requiredContext": [
+        "requirements-text",
+        "repository-access",
+        "project-profile-or-kit-source-mode"
+      ],
+      "optionalContext": [
+        "tracker-connector-output"
+      ],
+      "excludedContext": [
+        "full-unrelated-repository-trees",
+        "prior-task-report-bodies-from-other-tasks"
+      ],
+      "requiredInstructionRefs": [
+        "ai/core/lifecycle.md",
+        "ai/core/issue-tracker.md",
+        "ai/agents/task-investigator.md"
+      ],
+      "requiredAcceptanceCriteriaRefs": [],
+      "requiredArtifactRefs": [
+        "requirements-acceptance-criteria"
+      ],
+      "contextPriority": [
+        "requirements-text",
+        "project-profile-or-kit-source-mode",
+        "repository-access",
+        "tracker-connector-output"
+      ],
+      "preferredMaxTokens": null,
+      "missingContext": "BLOCKED"
+    },
+    "implementer": {
+      "requiredContext": [
+        "requirements-text",
+        "task-constraints",
+        "task-state",
+        "investigation-report",
+        "applicable-ac-ids",
+        "source-context-refs"
+      ],
+      "optionalContext": [
+        "rework-findings",
+        "working-summary"
+      ],
+      "excludedContext": [
+        "full-prior-report-bodies-when-paths-suffice",
+        "unrelated-repository-trees"
+      ],
+      "requiredInstructionRefs": [
+        "ai/core/lifecycle.md",
+        "ai/core/handoff-contract.md",
+        "ai/rules/minimal-implementation.md",
+        "ai/agents/implementer.md"
+      ],
+      "requiredAcceptanceCriteriaRefs": ["applicable"],
+      "requiredArtifactRefs": [
+        "requirements-acceptance-criteria",
+        "task-state",
+        "investigation-report"
+      ],
+      "contextPriority": [
+        "requirements-acceptance-criteria",
+        "investigation-report",
+        "task-state",
+        "source-context-refs",
+        "rework-findings",
+        "working-summary"
+      ],
+      "preferredMaxTokens": null,
+      "missingContext": "BLOCKED"
+    },
+    "code-reviewer": {
+      "requiredContext": [
+        "requirements-text",
+        "implementation-diff",
+        "task-state",
+        "investigation-report",
+        "implementation-report",
+        "applicable-ac-ids",
+        "relevant-source-paths"
+      ],
+      "optionalContext": [
+        "recorded-assumptions",
+        "working-summary"
+      ],
+      "excludedContext": [
+        "implementer-conclusions-as-proof",
+        "full-unrelated-repository-trees",
+        "duplicated-full-ac-text-when-ids-available"
+      ],
+      "requiredInstructionRefs": [
+        "ai/core/lifecycle.md",
+        "ai/core/handoff-contract.md",
+        "ai/core/handoff-integrity.md",
+        "ai/agents/code-reviewer.md"
+      ],
+      "requiredAcceptanceCriteriaRefs": ["applicable"],
+      "requiredArtifactRefs": [
+        "requirements-acceptance-criteria",
+        "task-state",
+        "investigation-report",
+        "implementation-report",
+        "diff-reference"
+      ],
+      "contextPriority": [
+        "implementation-diff",
+        "requirements-acceptance-criteria",
+        "implementation-report",
+        "investigation-report",
+        "relevant-source-paths",
+        "recorded-assumptions",
+        "working-summary"
+      ],
+      "preferredMaxTokens": null,
+      "missingContext": "BLOCKED"
+    },
+    "test-engineer": {
+      "requiredContext": [
+        "requirements-text",
+        "passing-code-review-verdict",
+        "changed-file-list",
+        "task-state",
+        "investigation-report",
+        "implementation-report",
+        "code-review-report",
+        "applicable-ac-ids",
+        "command-evidence-refs"
+      ],
+      "optionalContext": [
+        "risk-hints",
+        "working-summary"
+      ],
+      "excludedContext": [
+        "implementer-smoke-as-authoritative-evidence",
+        "full-unrelated-repository-trees"
+      ],
+      "requiredInstructionRefs": [
+        "ai/core/lifecycle.md",
+        "ai/core/handoff-contract.md",
+        "ai/core/evidence.md",
+        "ai/rules/testing-and-quality.md",
+        "ai/agents/test-engineer.md"
+      ],
+      "requiredAcceptanceCriteriaRefs": ["applicable"],
+      "requiredArtifactRefs": [
+        "requirements-acceptance-criteria",
+        "task-state",
+        "investigation-report",
+        "implementation-report",
+        "code-review-report"
+      ],
+      "contextPriority": [
+        "code-review-report",
+        "requirements-acceptance-criteria",
+        "changed-file-list",
+        "command-evidence-refs",
+        "implementation-report",
+        "risk-hints",
+        "working-summary"
+      ],
+      "preferredMaxTokens": null,
+      "missingContext": "BLOCKED"
+    },
+    "ui-reviewer": {
+      "requiredContext": [
+        "ui-impact-classification",
+        "passing-test-verdict",
+        "rendered-evidence-refs",
+        "task-state",
+        "investigation-report",
+        "implementation-report",
+        "code-review-report",
+        "test-report",
+        "applicable-ac-ids"
+      ],
+      "optionalContext": [
+        "design-reference",
+        "working-summary"
+      ],
+      "excludedContext": [
+        "non-ui-unrelated-trees",
+        "value-assertions-as-rendered-proof"
+      ],
+      "requiredInstructionRefs": [
+        "ai/core/lifecycle.md",
+        "ai/core/handoff-contract.md",
+        "ai/agents/ui-reviewer.md"
+      ],
+      "requiredAcceptanceCriteriaRefs": ["applicable"],
+      "requiredArtifactRefs": [
+        "requirements-acceptance-criteria",
+        "task-state",
+        "investigation-report",
+        "test-report",
+        "rendered-evidence"
+      ],
+      "contextPriority": [
+        "rendered-evidence-refs",
+        "requirements-acceptance-criteria",
+        "test-report",
+        "investigation-report",
+        "design-reference",
+        "working-summary"
+      ],
+      "preferredMaxTokens": null,
+      "missingContext": "BLOCKED",
+      "conditional": true
+    },
+    "parent-final-verification": {
+      "requiredContext": [
+        "requirements-text",
+        "passing-gates",
+        "task-state",
+        "investigation-report",
+        "implementation-report",
+        "code-review-report",
+        "test-report",
+        "applicable-ac-ids",
+        "original-evidence-artifacts"
+      ],
+      "optionalContext": [
+        "ui-verification-report",
+        "working-summary"
+      ],
+      "excludedContext": [
+        "conversation-summaries-as-evidence",
+        "unverified-working-summaries-as-authority"
+      ],
+      "requiredInstructionRefs": [
+        "ai/core/lifecycle.md",
+        "ai/core/handoff-contract.md",
+        "ai/core/verification-gates.md",
+        "ai/core/handoff-integrity.md"
+      ],
+      "requiredAcceptanceCriteriaRefs": ["all-applicable"],
+      "requiredArtifactRefs": [
+        "requirements-acceptance-criteria",
+        "task-state",
+        "investigation-report",
+        "implementation-report",
+        "code-review-report",
+        "test-report"
+      ],
+      "contextPriority": [
+        "original-evidence-artifacts",
+        "requirements-acceptance-criteria",
+        "test-report",
+        "code-review-report",
+        "implementation-report",
+        "investigation-report",
+        "ui-verification-report",
+        "working-summary"
+      ],
+      "preferredMaxTokens": null,
+      "missingContext": "BLOCKED",
+      "mustAccessOriginalEvidence": true
+    }
+  }
+}
