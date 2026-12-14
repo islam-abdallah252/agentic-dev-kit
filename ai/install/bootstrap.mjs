@@ -1,5 +1,4 @@
 import { spawnSync } from 'child_process';
-import crypto from 'crypto';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -14,6 +13,7 @@ import {
   parseAgentsRegions,
   splitOfficialAgents,
 } from '../lib/agents-md.mjs';
+import { hashMatchesOwnership, ownershipDigest, sha256 } from '../lib/ownership-digest.mjs';
 
 const portablePaths = [
   'ai/CORE_VERSION',
@@ -86,7 +86,7 @@ const requiredSourceFiles = [
   'ai/rules/project-context.md', 'ai/rules/angular-typescript.md', 'ai/rules/ui-html.md', 'ai/rules/ui-scss.md',
   'ai/rules/testing-and-quality.md', 'ai/rules/jira-and-branch.md', 'ai/rules/git-and-delivery.md',
   'ai/rules/minimal-implementation.md', 'ai/discovery/discover.mjs', 'ai/discovery/generate-profile.mjs',
-  'ai/discovery/README.md', 'ai/lib/policy.mjs', 'ai/lib/task-input.mjs', 'ai/lib/agents-md.mjs', 'ai/profiles/README.md',
+  'ai/discovery/README.md', 'ai/lib/policy.mjs', 'ai/lib/task-input.mjs', 'ai/lib/agents-md.mjs', 'ai/lib/ownership-digest.mjs', 'ai/profiles/README.md',
   'ai/profiles/angular-typescript.md', 'ai/profiles/angular-html.md', 'ai/profiles/angular-scss.md',
   'ai/profiles/node.md', 'ai/profiles/python.md', 'AGENTS.md', 'rules/ticket-branch.md',
   '.codex/agents/task-investigator.toml',
@@ -128,10 +128,6 @@ function isKitOwnedPath(normalized) {
   if (normalized === 'rules/ticket-branch.md') return true;
   if (normalized === '.codex/agents' || normalized.startsWith('.codex/agents/')) return true;
   return false;
-}
-
-function sha256(value) {
-  return crypto.createHash('sha256').update(value).digest('hex');
 }
 
 function normalized(relative) {
@@ -225,7 +221,11 @@ function regionReceiptFromState(value) {
 }
 
 function officialAgentHashes(sourceRoot) {
-  const hashes = new Set(OFFICIAL_UNMARKED_AGENTS_BODIES.map((body) => sha256(body)));
+  const hashes = new Set();
+  for (const body of OFFICIAL_UNMARKED_AGENTS_BODIES) {
+    hashes.add(sha256(body));
+    hashes.add(ownershipDigest(body));
+  }
   try {
     const baselines = readJson(path.join(sourceRoot, 'ai', 'install', 'legacy-baselines.json'));
     for (const version of Object.values(baselines?.versions ?? {})) {
@@ -247,20 +247,39 @@ function regionReceipt(managed, project) {
   };
 }
 
-function managedRegionOwned(managed, current, kitManaged, ownership, agentsReceipt) {
-  const managedHash = sha256(managed);
-  if (managedHash === sha256(kitManaged)) return true;
-  if (agentsReceipt && agentsReceipt.managedHash === managedHash) return true;
-  if (OFFICIAL_UNMARKED_AGENTS_BODIES.some((body) => body.equals(managed))) return true;
-  return hashIsOwned(ownership, 'AGENTS.md', current);
+function managedRegionOwned(managed, kitManaged, agentsReceipt) {
+  // Marked AGENTS.md ownership is region-scoped only. Full-file receipt/baseline
+  // hashes must never authorize rewriting a mixed managed/project file.
+  const managedExact = sha256(managed);
+  const managedDigest = ownershipDigest(managed);
+  if (managedExact === sha256(kitManaged) || managedDigest === ownershipDigest(kitManaged)) return true;
+  if (
+    agentsReceipt &&
+    (agentsReceipt.managedHash === managedExact || agentsReceipt.managedHash === managedDigest)
+  ) {
+    return true;
+  }
+  return OFFICIAL_UNMARKED_AGENTS_BODIES.some(
+    (body) => body.equals(managed) || ownershipDigest(body) === managedDigest
+  );
 }
 
 function officialUnmarkedAgents(current, officialHashes) {
-  if (OFFICIAL_UNMARKED_AGENTS_BODIES.some((body) => body.equals(current))) return true;
-  return officialHashes.has(sha256(current));
+  const digest = ownershipDigest(current);
+  if (
+    OFFICIAL_UNMARKED_AGENTS_BODIES.some(
+      (body) => body.equals(current) || ownershipDigest(body) === digest
+    )
+  ) {
+    return true;
+  }
+  return officialHashes.has(sha256(current)) || officialHashes.has(digest);
 }
 
-function planAgentsMd({ current, incoming, update, ownership, agentsReceipt, officialHashes }) {
+function planAgentsMd({ current, incoming, update, agentsReceipt, officialHashes }) {
+  // Marked AGENTS.md decisions must stay region-scoped via managedRegionOwned /
+  // agentsReceipt. Do not accept a full-file ownership map here: that path was the
+  // v2.0.0 footgun that could authorize rewriting a mixed managed/project file.
   const template = parseAgentsRegions(incoming);
   if (!template) return { error: 'kit AGENTS.md region markers are invalid' };
   const preserve = (regions) => ({ conflict: false, diskBytes: current, regions: regions ?? null });
@@ -275,7 +294,7 @@ function planAgentsMd({ current, incoming, update, ownership, agentsReceipt, off
   if (agentsMarkerPresent(current)) {
     const parsed = parseAgentsRegions(current);
     if (!parsed) return { conflict: true };
-    if (!managedRegionOwned(parsed.managed, current, template.managed, ownership, agentsReceipt)) {
+    if (!managedRegionOwned(parsed.managed, template.managed, agentsReceipt)) {
       return { conflict: true };
     }
     if (!update) return preserve(regionReceipt(parsed.managed, parsed.project));
@@ -318,13 +337,13 @@ function installedVersion(existingProfile, targetRoot) {
 }
 
 function hashIsOwned(ownership, relative, current) {
-  const accepted = ownership[relative];
-  if (!accepted) return false;
-  const hashes = Array.isArray(accepted) ? accepted : [accepted];
-  return hashes.includes(sha256(current));
+  // Dual match: exact raw SHA-256 (legacy receipts/baselines) or EOL ownership digest.
+  // textEquivalent(current, incoming) is destination-equivalence only and is not used here.
+  return hashMatchesOwnership(ownership[relative], current);
 }
 
 function textEquivalent(left, right) {
+  // Destination equivalence after CRLF→LF only. Not prior-version ownership proof.
   if (left.includes(0) || right.includes(0)) return false;
   return left.toString('utf8').replaceAll('\r\n', '\n') === right.toString('utf8').replaceAll('\r\n', '\n');
 }
@@ -650,7 +669,6 @@ export function install({ sourceRoot, targetRoot, update = false, failAfterApply
         current,
         incoming: contents,
         update,
-        ownership,
         agentsReceipt: installState.agentsMd,
         officialHashes,
       });
