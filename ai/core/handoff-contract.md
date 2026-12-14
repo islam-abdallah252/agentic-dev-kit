@@ -77,6 +77,10 @@ These remain available for every phase to read directly; the Orchestrator does n
 
 These structured sections supplement, and do not replace, the shared handoff fields below.
 
+Use the existing report sections to carry documentation paths, relevant claims and source references, updates made or unnecessary, and unresolved contradictions. The Investigation Report records discovery; the Implementation Report records reconciliation and updates; the Review Report records independent drift findings; the Test Report distinguishes manual documentation findings from executed verification evidence. Pass report paths rather than copying documentation into prompts. No new handoff field or lifecycle phase is required.
+
+Use existing risks, findings, verification, and unresolved-issues sections for affected security boundaries, intended security changes, required checks, and verification limits. Apply the Security responsibilities in `ai/core/lifecycle.md` and safe evidence reporting in `ai/core/evidence.md` before persisting or forwarding artifacts. No new mandatory report field or lifecycle stage is required.
+
 ## Required handoff fields
 
 Every report ends with these fields:
@@ -100,8 +104,12 @@ Every report ends with these fields:
 2. Validate that every required input artifact exists, is readable, names the expected task, and contains a status and evidence. Missing or invalid input is `BLOCKED`.
 3. Write every output to the task artifact directory and preserve earlier revisions.
 4. Update `task-state.md` after writing the stage report. Never mark a stage `PASS` unless its report and evidence exist.
-5. A handoff may name only the next stage allowed by `ai/core/verification-gates.md`.
+5. Route each handoff to the next role allowed by `ai/core/lifecycle.md`. Apply `ai/core/verification-gates.md` only when both `handoff-v1` and `verification-gates-v1` are enabled.
 6. `FAIL` and `BLOCKED` never authorize progression.
+
+### Interrupted or incomplete execution
+
+Before retrying, compare the working tree, `task-state.md`, and actual report revisions. Distinguish completed work from partial changes and preserve both along with valid evidence. Never infer `PASS` from partial output or reuse evidence invalidated by subsequent changes. Respect unresolved blockers and resume at the earliest affected incomplete responsibility once its inputs are available.
 
 ### Read-only role persistence
 

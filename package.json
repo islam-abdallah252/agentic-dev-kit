@@ -4,6 +4,13 @@
   "private": true,
   "description": "Portable engineering instructions for AI coding tools",
   "type": "module",
+  "files": [
+    "ai/",
+    ".codex/agents/",
+    "AGENTS.md",
+    "rules/ticket-branch.md",
+    "README.md"
+  ],
   "bin": {
     "agentic-dev-kit": "./ai/install/cli.mjs"
   },
