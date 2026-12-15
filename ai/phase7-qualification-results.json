@@ -1,14 +1,14 @@
 {
-  "generatedAt": "2026-12-14T11:53:53.779Z",
-  "coreVersion": "2.0.0",
+  "generatedAt": "2026-12-15T07:18:19.623Z",
+  "coreVersion": "2.1.1",
   "labels": [
     "POLICY TESTS — NOT REAL RUNTIME QUALIFICATION",
     "SIMULATED ORCHESTRATION — NOT PROOF OF INDEPENDENT SUBAGENT EXECUTION",
     "NOT VERIFIED — CODEX RUNTIME UNAVAILABLE"
   ],
   "summary": {
-    "total": 215,
-    "passed": 215,
+    "total": 225,
+    "passed": 225,
     "failed": 0,
     "exitCode": 0
   },
@@ -141,6 +141,42 @@
     },
     {
       "scenario": "ARCH",
+      "name": "cursor-adapter-routing-contract",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "ARCH",
+      "name": "cursor-adapter-select-model",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "ARCH",
+      "name": "cursor-adapter-assemble-context",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "ARCH",
+      "name": "cursor-adapter-routing-disabled-inherit",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "ARCH",
+      "name": "cursor-adapter-no-false-model-claim",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "ARCH",
+      "name": "cursor-adapter-context-disabled-legacy",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "ARCH",
       "name": "codex-adapter-orch-contract",
       "passed": true,
       "detail": null
@@ -153,7 +189,31 @@
     },
     {
       "scenario": "ARCH",
+      "name": "codex-adapter-select-model",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "ARCH",
+      "name": "codex-adapter-assemble-context",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "ARCH",
       "name": "codex-runtime-unverified-label",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "ARCH",
+      "name": "lifecycle-parent-sequence",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "scenario": "ARCH",
+      "name": "lifecycle-no-dedicated-orchestrator",
       "passed": true,
       "detail": null
     },

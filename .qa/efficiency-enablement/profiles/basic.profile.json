@@ -1,0 +1,24 @@
+{
+  "coreVersion": "2.1.1",
+  "project": {
+    "name": "qa-efficiency-basic",
+    "type": "library"
+  },
+  "packageManager": "npm",
+  "tickets": {
+    "provider": "none",
+    "required": false
+  },
+  "commits": {
+    "convention": "unknown",
+    "ticketRequired": "unknown",
+    "headerPattern": "",
+    "bodyRequired": true,
+    "types": []
+  },
+  "branch": {
+    "base": "none"
+  },
+  "commands": {},
+  "activeProfiles": []
+}

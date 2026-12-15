@@ -459,10 +459,41 @@ function supportArtifacts(taskId) {
   // Parent adapters document calculator integration; files alone do not activate.
   const cursorAdapter = fs.readFileSync(path.join(aiRoot, 'adapters', 'cursor.md'), 'utf8');
   const codexAdapter = fs.readFileSync(path.join(aiRoot, 'adapters', 'codex.md'), 'utf8');
+  const lifecycle = fs.readFileSync(path.join(aiRoot, 'core', 'lifecycle.md'), 'utf8');
   checkIncludes(scenario, 'cursor-adapter-context-contract', cursorAdapter, 'context-optimization-v1');
+  checkIncludes(scenario, 'cursor-adapter-routing-contract', cursorAdapter, 'model-routing-v1');
+  checkIncludes(scenario, 'cursor-adapter-select-model', cursorAdapter, 'selectModelAndEffort');
+  checkIncludes(scenario, 'cursor-adapter-assemble-context', cursorAdapter, 'assembleContextPackage');
+  checkIncludes(
+    scenario,
+    'cursor-adapter-routing-disabled-inherit',
+    cursorAdapter,
+    'omit the Task `model` parameter so the agent uses `inherit`'
+  );
+  checkIncludes(
+    scenario,
+    'cursor-adapter-no-false-model-claim',
+    cursorAdapter,
+    'Never claim that Cursor actually used the selected model'
+  );
+  checkIncludes(
+    scenario,
+    'cursor-adapter-context-disabled-legacy',
+    cursorAdapter,
+    'Do not silently activate context optimization'
+  );
   checkIncludes(scenario, 'codex-adapter-orch-contract', codexAdapter, 'orchestration-engine-v1');
   checkIncludes(scenario, 'codex-adapter-escalation-contract', codexAdapter, 'dynamic-escalation-v1');
+  checkIncludes(scenario, 'codex-adapter-select-model', codexAdapter, 'selectModelAndEffort');
+  checkIncludes(scenario, 'codex-adapter-assemble-context', codexAdapter, 'assembleContextPackage');
   checkIncludes(scenario, 'codex-runtime-unverified-label', codexAdapter, 'NOT VERIFIED');
+  checkIncludes(scenario, 'lifecycle-parent-sequence', lifecycle, '## Parent execution sequence');
+  checkIncludes(
+    scenario,
+    'lifecycle-no-dedicated-orchestrator',
+    lifecycle,
+    'Do not create a dedicated Orchestrator agent'
+  );
 }
 
 // ---------------------------------------------------------------------------

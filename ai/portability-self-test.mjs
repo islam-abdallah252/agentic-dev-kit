@@ -640,6 +640,8 @@ export function runPortabilitySelfTest(sourceRoot) {
     check('fresh-install-copies-context-assembler-lib', fs.existsSync(path.join(installed, 'ai', 'lib', 'context-assembler.mjs')), true);
     check('fresh-install-copies-context-policy-doc', fs.existsSync(path.join(installed, 'ai', 'core', 'context-policy.md')), true);
     check('fresh-install-copies-context-assembler-self-test', fs.existsSync(path.join(installed, 'ai', 'context-assembler-self-test.mjs')), true);
+    check('fresh-install-copies-efficiency-enablement-self-test', fs.existsSync(path.join(installed, 'ai', 'efficiency-enablement-self-test.mjs')), true);
+    check('fresh-install-copies-consumer-enablement-guide', fs.existsSync(path.join(installed, 'ai', 'install', 'consumer-enablement.md')), true);
     check('fresh-install-copies-phase7-qualification-self-test', fs.existsSync(path.join(installed, 'ai', 'phase7-qualification-self-test.mjs')), true);
     check('fresh-install-copies-working-summary-template', fs.existsSync(path.join(installed, 'ai', 'templates', 'working-summary.json')), true);
     check(

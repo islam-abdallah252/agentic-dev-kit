@@ -885,8 +885,13 @@ const gitDelivery = read('ai/rules/git-and-delivery.md');
 const routingContracts = [
   ['ai/core/lifecycle.md', 'artifact-backed reports without requiring complete verification gates'],
   ['ai/core/lifecycle.md', 'perform every applicable role and verification responsibility in lifecycle order as labeled sequential steps'],
+  ['ai/core/lifecycle.md', '## Parent execution sequence'],
   ['ai/adapters/generic.md', 'delegate every applicable agent role in lifecycle order'],
   ['ai/adapters/generic.md', 'preserving required evidence and handoffs'],
+  ['ai/adapters/cursor.md', 'Call `selectModelAndEffort` for the next agent invocation'],
+  ['ai/adapters/cursor.md', 'Call `assembleContextPackage` for the next stage'],
+  ['ai/adapters/codex.md', 'Call `selectModelAndEffort` for the next spawn'],
+  ['ai/adapters/codex.md', 'Request a stage-specific context package via `assembleContextPackage`'],
   ['ai/core/handoff-contract.md', 'Apply `ai/core/verification-gates.md` only when both `handoff-v1` and `verification-gates-v1` are enabled'],
   ['ai/core/handoff-contract.md', 'Never infer `PASS` from partial output or reuse evidence invalidated by subsequent changes'],
   ['ai/agents/test-engineer.md', 'rerun only the applicable affected profile checks against the resulting test files before reporting success'],
@@ -1130,6 +1135,64 @@ for (const file of ['ai/adapters/cursor.md', 'ai/adapters/codex.md']) {
   }
 }
 
+// Parent adapter contracts for opt-in model routing and context optimization.
+// These assert instructional contracts only; they do not prove host runtime behavior.
+const cursorRoutingEnabledPhrases = [
+  'model-routing-v1',
+  'selectModelAndEffort',
+  'Task `model`',
+  'routing `BLOCKED`',
+  'Never claim that Cursor actually used the selected model',
+];
+for (const phrase of cursorRoutingEnabledPhrases) {
+  if (!cursorAdapter.includes(phrase)) {
+    fail('cursor adapter missing model-routing-v1 contract: ' + phrase);
+  }
+}
+if (!cursorAdapter.includes("omit the Task `model` parameter so the agent uses `inherit`")) {
+  fail('cursor adapter missing model-routing-v1 disabled inherit contract');
+}
+if (!cursorAdapter.includes('do not call `selectModelAndEffort`')) {
+  fail('cursor adapter missing model-routing-v1 disabled no-call contract');
+}
+const cursorContextEnabledPhrases = [
+  'context-optimization-v1',
+  'assembleContextPackage',
+  'mandatory context overflow',
+  'Do not invent token counts',
+];
+for (const phrase of cursorContextEnabledPhrases) {
+  if (!cursorAdapter.includes(phrase)) {
+    fail('cursor adapter missing context-optimization-v1 contract: ' + phrase);
+  }
+}
+if (!cursorAdapter.includes('Do not silently activate context optimization')) {
+  fail('cursor adapter missing context-optimization-v1 disabled contract');
+}
+const codexAdapter = read('ai/adapters/codex.md');
+for (const phrase of ['selectModelAndEffort', 'assembleContextPackage', 'Never silently pretend routing succeeded']) {
+  if (!codexAdapter.includes(phrase)) {
+    fail('codex adapter missing routing/context consistency contract: ' + phrase);
+  }
+}
+if (!codexAdapter.includes('do not call `selectModelAndEffort`')) {
+  fail('codex adapter missing model-routing-v1 disabled no-call contract');
+}
+if (!workflow.includes('## Parent execution sequence')) {
+  fail('lifecycle missing Parent execution sequence');
+}
+for (const phrase of [
+  'The parent host session is the Orchestrator',
+  'Do not create a dedicated Orchestrator agent',
+  'Resolve model and effort with `selectModelAndEffort`',
+  'Assemble the next-stage context with `assembleContextPackage`',
+  'Do not parallelize dependent writer, reviewer, or test stages',
+]) {
+  if (!workflow.includes(phrase)) {
+    fail('lifecycle missing parent-sequence contract: ' + phrase);
+  }
+}
+
 const scanRoots = ['ai', path.join('.cursor', 'rules'), path.join('.cursor', 'agents'), path.join('.codex', 'agents')];
 const scanFiles = ['AGENTS.md', path.join('rules', 'ticket-branch.md')];
 const patternExceptions = [];
@@ -1162,6 +1225,7 @@ const consumerOwnedAiPaths = new Set([
   'ai/project/profile.json',
   'ai/project/profile.md',
   'ai/project/model-routing.overrides.json',
+  'ai/project/escalation.overrides.json',
   'ai/core/agent-registry.json',
   'ai/install/conflict-report.json',
   'ai/install/managed-state.json',
@@ -1791,6 +1855,41 @@ if (process.argv.includes('--self-test')) {
       expected: 1,
       file: 'ai/adapters/cursor.md',
       replace: ['Context Handoff Contract minimum fields', 'optional chat summary fields'],
+    },
+    {
+      name: 'cursor-adapter-model-routing-contract-missing',
+      expected: 1,
+      expectedFailure:
+        'FAIL cursor adapter missing model-routing-v1 contract: Never claim that Cursor actually used the selected model',
+      file: 'ai/adapters/cursor.md',
+      replace: [
+        'Never claim that Cursor actually used the selected model unless runtime evidence from the host confirms it.',
+        'Assume Cursor used the selected model without runtime evidence.',
+      ],
+    },
+    {
+      name: 'cursor-adapter-routing-disabled-inherit-missing',
+      expected: 1,
+      expectedFailure: 'FAIL cursor adapter missing model-routing-v1 disabled inherit contract',
+      file: 'ai/adapters/cursor.md',
+      replace: [
+        'omit the Task `model` parameter so the agent uses `inherit`',
+        'always set the Task `model` parameter even when routing is disabled',
+      ],
+    },
+    {
+      name: 'cursor-adapter-context-optimization-contract-missing',
+      expected: 1,
+      expectedFailure: 'FAIL cursor adapter missing context-optimization-v1 contract: assembleContextPackage',
+      file: 'ai/adapters/cursor.md',
+      replace: ['Call `assembleContextPackage` for the next stage.', 'Paste complete prior reports into the next stage.'],
+    },
+    {
+      name: 'lifecycle-parent-execution-sequence-missing',
+      expected: 1,
+      expectedFailure: 'FAIL lifecycle missing Parent execution sequence',
+      file: 'ai/core/lifecycle.md',
+      replace: ['## Parent execution sequence', '## Parent informal checklist'],
     },
     {
       name: 'gate-allows-progression-after-fail',

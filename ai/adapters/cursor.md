@@ -38,17 +38,45 @@ If those tools fail, stop and ask. Do not invent the ticket.
 
 ## Delegation
 
-Follow `ai/core/lifecycle.md`. Read `ai/project/profile.json` before the first application edit.
+Follow `ai/core/lifecycle.md`, including the parent execution sequence. Read `ai/project/profile.json` before the first application edit. The parent Cursor session remains the Orchestrator; do not invent a dedicated Orchestrator agent.
 
-Launch each enabled phase with the Task tool. Set `subagent_type` to `task-investigator`, `implementer`, `code-reviewer`, `test-engineer`, or conditional `ui-reviewer`. Pass actual artifact paths from `ai/core/handoff-contract.md`; do not substitute a chat summary. Do not load new roles when the installed profile lacks the corresponding workflow capability. Leave `run_in_background` false. Set `model` only when the user requests one; otherwise omit it so the agent uses `inherit`.
+Launch each enabled phase with the Task tool. Set `subagent_type` to `task-investigator`, `implementer`, `code-reviewer`, `test-engineer`, or conditional `ui-reviewer`. Pass actual artifact paths from `ai/core/handoff-contract.md`; do not substitute a chat summary. Do not load new roles when the installed profile lacks the corresponding workflow capability. Leave `run_in_background` false. Keep Implementer, Code Reviewer, Test Engineer, and conditional UI Reviewer sequential for the same task; do not parallelize dependent writer or reviewer stages.
 
 The subagent does not see the parent conversation. When `handoff-v1` is enabled, pass the Context Handoff Contract minimum fields for the target phase from `ai/core/handoff-contract.md`, plus the required artifact paths; do not paste full prior reports. When `handoff-v1` is not enabled, put the user story, acceptance criteria, ticket ID when one exists, branch name, retrieved ticket text when retrieval ran, constraints, paths, and the prior verdict in the prompt.
-
-When `context-optimization-v1` is enabled, the parent may calculate a stage context package with `ai/lib/context-assembler.mjs` before Task prompts. Prefer AC IDs and artifact references over duplicating full report bodies. Distinguish the ADK context package from the prompt Cursor actually sends and from any runtime token metrics Cursor exposes. Do not invent token counts. Do not infer Codex context behavior from Cursor. When the capability is disabled, keep existing handoff behavior.
 
 Manual invocation also works: `/task-investigator`, `/implementer`, `/code-reviewer`, `/test-engineer`, `/ui-reviewer`.
 
 `code-reviewer` is `readonly: true`, which blocks that subagent from editing. It does not stop the parent or another subagent from editing. Cursor does not hard-lock the sequence. If a separate subagent was not launched, label the report **Single-agent fallback**.
+
+## Model routing integration
+
+When the profile enables `model-routing-v1`, the parent must use `ai/core/model-routing.json` and `ai/lib/model-routing.mjs` as a spawn-time decision contract before each Task invocation:
+
+1. Read and validate the routing policy (and optional consumer overrides at `ai/project/model-routing.overrides.json`, templated by `ai/templates/model-routing.overrides.json`).
+2. Classify complexity from explicit signals; do not escalate solely because a task is long.
+3. Call `selectModelAndEffort` for the next agent invocation, including parent overrides when supplied.
+4. Use the returned routing decision when constructing the Cursor Task invocation.
+5. Pass the selected model through the Task `model` parameter only when the actual Cursor Task API supports that parameter and accepts the model identifier. Do not invent Task parameters that the host API does not expose. Do not assume Codex spawn parameters apply to Cursor.
+6. If reasoning effort is selected by policy but the Cursor Task API does not expose an effort parameter, record the requested effort in provenance and omit the unsupported parameter; do not invent an effort API.
+7. On unavailable or unsupported primary models, follow the configured fallback sequence deterministically and record `fallbackReason`.
+8. If no valid fallback exists, or the host cannot accept any selected model, treat the spawn attempt as routing `BLOCKED` (distinct from agent execution `FAIL`). Never silently pretend routing succeeded.
+9. Record requested and resolved policy model and effort values in task provenance when `handoff-integrity-v1` is enabled. Leave unavailable host values explicit.
+10. Never claim that Cursor actually used the selected model unless runtime evidence from the host confirms it. Never invent Token Usage, cost, or latency.
+
+When `model-routing-v1` is disabled, preserve current Cursor behavior exactly: omit the Task `model` parameter so the agent uses `inherit`, do not call `selectModelAndEffort`, and do not require candidate model availability. A user-requested model remains allowed as an explicit parent override outside ADK routing.
+
+## Context optimization integration
+
+When the profile enables `context-optimization-v1`, the parent must use `ai/core/context-policy.json` and `ai/lib/context-assembler.mjs` before each next-stage Task prompt:
+
+1. Call `assembleContextPackage` for the next stage.
+2. Include mandatory handoff fields from `ai/core/handoff-contract.md`.
+3. Prefer artifact references and AC IDs over pasting complete previous reports.
+4. Pass the assembled package as the basis for the next Task prompt while preserving required acceptance criteria, constraints, risks, and verification instructions.
+5. Respect budget decisions, including `BLOCKED` outcomes for mandatory context overflow. Do not silently truncate required evidence.
+6. Distinguish the ADK context package from the prompt Cursor actually sends and from any runtime token metrics Cursor exposes. Do not invent token counts or claim savings without real host measurements. Do not infer Codex context behavior from Cursor.
+
+When `context-optimization-v1` is disabled, preserve the current handoff contract and legacy behavior. Do not silently activate context optimization.
 
 ## Git approval
 

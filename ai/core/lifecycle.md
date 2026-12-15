@@ -107,6 +107,24 @@ Legacy role order after shared intake and branch steps:
 
 Do not silently migrate a legacy installation to the complete gate sequence. Missing new files, agents, contracts, or gates must not fail the legacy workflow.
 
+## Parent execution sequence
+
+The parent host session is the Orchestrator. Do not create a dedicated Orchestrator agent. How a host launches roles remains in `ai/adapters/`; this sequence is the shared parent contract.
+
+For every stage advance under the active workflow:
+
+1. Read task requirements and project constraints from the profile, story or ticket input, and current task artifacts.
+2. Evaluate the workflow and required stages (lifecycle mode, gates when enabled, and `evaluateWorkflow` when `orchestration-engine-v1` is enabled).
+3. Resolve model and effort with `selectModelAndEffort` when `model-routing-v1` is enabled; when it is disabled, preserve host model inheritance and do not call the routing engine.
+4. Assemble the next-stage context with `assembleContextPackage` when `context-optimization-v1` is enabled; when it is disabled, keep the existing handoff contract and legacy prompt behavior.
+5. Invoke the appropriate agent through the host adapter (Cursor Task, Codex custom agent, or labeled Single-agent fallback).
+6. Persist the stage result and provenance under `.agentic/tasks/<task-id>/`.
+7. Validate the handoff before advancing.
+8. Apply existing retry, rework, and escalation policies when those capabilities are enabled and relevant.
+9. Perform final verification using the existing quality gates; only the parent writes `06-delivery.md` after required reports and gates pass.
+
+Do not change the required Investigator → Implementer → Reviewer → Test Engineer → conditional UI Reviewer order for complete or handoff installations. Do not parallelize dependent writer, reviewer, or test stages for the same task.
+
 ## Execution modes
 
 When the tool can launch separate agents, delegate each applicable agent role in active lifecycle order. Wait for each result and check the required evidence before advancing. The parent retains final verification and delivery. When `handoff-v1` is enabled, pass only the Context Handoff Contract minimum fields from `ai/core/handoff-contract.md`, plus the required artifact paths; do not paste full prior reports into the prompt. When `handoff-v1` is not enabled, pass the ticket text, acceptance criteria, branch name, relevant paths, assumptions, and the prior verdict. Independent review and testing requirements remain unchanged either way. A subagent does not see the parent conversation.

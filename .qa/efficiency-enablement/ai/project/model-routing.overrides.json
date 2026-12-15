@@ -1,0 +1,6 @@
+{
+  "schemaVersion": "1.0.0",
+  "description": "QA fixture optional model-routing overrides. Empty agents means kit defaults from ai/core/model-routing.json remain in force. Not runtime qualification.",
+  "agents": {},
+  "complexityCriteria": []
+}

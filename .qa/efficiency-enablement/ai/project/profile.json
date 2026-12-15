@@ -1,0 +1,36 @@
+{
+  "coreVersion": "2.1.1",
+  "workflowCapabilities": [
+    "handoff-v1",
+    "verification-gates-v1",
+    "agent-registry-v1",
+    "orchestration-engine-v1",
+    "handoff-integrity-v1",
+    "model-routing-v1",
+    "dynamic-escalation-v1",
+    "context-optimization-v1"
+  ],
+  "project": {
+    "name": "qa-efficiency-enablement",
+    "type": "library"
+  },
+  "packageManager": "npm",
+  "tickets": {
+    "provider": "none",
+    "required": false
+  },
+  "commits": {
+    "convention": "unknown",
+    "ticketRequired": "unknown",
+    "headerPattern": "",
+    "bodyRequired": true,
+    "types": []
+  },
+  "branch": {
+    "base": "none"
+  },
+  "commands": {
+    "test": "node ai/efficiency-enablement-self-test.mjs"
+  },
+  "activeProfiles": []
+}

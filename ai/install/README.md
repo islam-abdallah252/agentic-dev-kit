@@ -4,6 +4,8 @@
 
 Fresh installs and successful updates write `workflowCapabilities: ["handoff-v1", "verification-gates-v1", "agent-registry-v1"]`. They also copy orchestration-engine, handoff-integrity, model-routing, escalation-engine, and context-optimization files, but they do **not** auto-enable `orchestration-engine-v1`, `handoff-integrity-v1`, `model-routing-v1`, `dynamic-escalation-v1`, or `context-optimization-v1`; enable those capabilities explicitly when the parent is ready to use them. A project without `workflowCapabilities` is legacy and continues using its installed lifecycle; new agents, files, and gates are not assumed.
 
+For recommended Basic / Complete Verification / Efficiency-Enabled capability sets, copy-ready profile examples, dependency closure, and verification steps, see `ai/install/consumer-enablement.md`. Installation alone does not activate optional efficiency engines.
+
 Updates are preflighted before managed files change. `ai/install/managed-state.json` records hashes from a successful install, while `ai/install/legacy-baselines.json` recognizes official supported **1.2.0**, **1.3.0**, and **2.0.0** files. The `2.0.0` baseline is generated from tag `v2.0.0` / commit `d5aa3641b51ef62439109d719cdf4c8198776b54` via `ai/install/generate-legacy-baseline.mjs` (historical installer inventory, not consumer hashes). These hashes are ownership evidence, not a second version authority; `profile.coreVersion` remains authoritative. A differing file that does not match ownership evidence is preserved and reported as a conflict.
 
 ### Ownership digest (CRLF-safe)

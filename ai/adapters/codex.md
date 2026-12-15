@@ -20,7 +20,7 @@ Project agents are `.codex/agents/*.toml`. Codex requires `name`, `description`,
 | `task-investigator` | `.codex/agents/task-investigator.toml` | Read-only; planning only                  |
 | `ui-reviewer` | `.codex/agents/ui-reviewer.toml` | Read-only; conditional UI verification          |
 
-Spawn only roles enabled by the installed profile capabilities and only in the order in `ai/core/lifecycle.md`. Pass actual artifact paths; do not substitute a chat summary. When `handoff-v1` is enabled, pass the Context Handoff Contract minimum fields for the target phase from `ai/core/handoff-contract.md`, plus the required artifact paths; do not paste full prior reports. When `handoff-v1` is not enabled, put the user story, acceptance criteria, ticket ID when one exists, branch name, retrieved ticket text when retrieval ran, constraints, paths, and the prior verdict in the prompt. `agents.enabled` defaults to true. If the user or the Codex config disables subagents, or the spawn fails, run **Single-agent fallback** and say so.
+Spawn only roles enabled by the installed profile capabilities and only in the order in `ai/core/lifecycle.md`, including the parent execution sequence. The parent Codex session remains the Orchestrator; do not invent a dedicated Orchestrator agent. Pass actual artifact paths; do not substitute a chat summary. When `handoff-v1` is enabled, pass the Context Handoff Contract minimum fields for the target phase from `ai/core/handoff-contract.md`, plus the required artifact paths; do not paste full prior reports. When `handoff-v1` is not enabled, put the user story, acceptance criteria, ticket ID when one exists, branch name, retrieved ticket text when retrieval ran, constraints, paths, and the prior verdict in the prompt. Keep Implementer, Code Reviewer, Test Engineer, and conditional UI Reviewer sequential for the same task. `agents.enabled` defaults to true. If the user or the Codex config disables subagents, or the spawn fails, run **Single-agent fallback** and say so.
 
 ## Orchestration engine integration
 
@@ -52,21 +52,21 @@ This remains an integration contract, not proof of automatic host enforcement.
 
 ## Model routing integration
 
-When the profile enables `model-routing-v1`, the parent should use `ai/core/model-routing.json` and `ai/lib/model-routing.mjs` as a spawn-time decision contract:
+When the profile enables `model-routing-v1`, the parent should use `ai/core/model-routing.json` and `ai/lib/model-routing.mjs` as a spawn-time decision contract. Follow the same semantic parent sequence as Cursor (`selectModelAndEffort` before spawn, record requested versus resolved values, treat unsupported models as routing `BLOCKED`), but use Codex spawn APIs only. Do not infer Cursor Task `model` or effort parameters from this section.
 
 1. Read and validate the routing policy (and optional consumer overrides at `ai/project/model-routing.overrides.json`, templated by `ai/templates/model-routing.overrides.json`).
 2. Classify complexity from explicit signals; do not escalate solely because a task is long.
-3. Select model and reasoning effort for the next spawn, including parent overrides when supplied.
+3. Call `selectModelAndEffort` for the next spawn, including parent overrides when supplied.
 4. Inspect the runtime-supported model catalog when the host exposes one. Do not assume a model exists because it appears in the ADK policy.
 5. Apply escalation only by starting a new agent invocation or parent-controlled stage attempt.
 6. On unavailable primary models, follow the configured fallback sequence deterministically and record `fallbackReason`.
-7. If no valid fallback exists, treat the spawn attempt as routing `BLOCKED` (distinct from agent execution `FAIL`).
-8. Record requested versus resolved model and effort in handoff provenance when `handoff-integrity-v1` is enabled. Leave unavailable values explicit. Never invent Token Usage.
-9. Pass the resolved model and effort through the Codex spawn API when that API supports them.
+7. If no valid fallback exists, treat the spawn attempt as routing `BLOCKED` (distinct from agent execution `FAIL`). Never silently pretend routing succeeded.
+8. Record requested versus resolved model and effort in handoff provenance when `handoff-integrity-v1` is enabled. Leave unavailable values explicit. Never invent Token Usage, cost, or latency. Never claim the host used the selected model unless runtime evidence confirms it.
+9. Pass the resolved model and effort through the Codex spawn API when that API supports them. Omit unsupported parameters rather than inventing host APIs.
 
 `NOT VERIFIED — CODEX RUNTIME UNAVAILABLE`: this repository has not verified live Codex catalog inspection, spawn-time model selection, mid-invocation model changes, or fallback under a real Codex runtime. A TOML declaration alone does not prove the runtime selected that model. Do not change global Codex configuration from ADK. Do not hardcode user-specific absolute paths.
 
-When `model-routing-v1` is disabled, preserve existing host model inheritance and do not require candidate GPT-6 availability.
+When `model-routing-v1` is disabled, preserve existing host model inheritance and do not call `selectModelAndEffort` or require candidate GPT-6 availability.
 
 ## Dynamic escalation integration
 

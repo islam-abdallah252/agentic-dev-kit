@@ -2,6 +2,8 @@
 
 `ai/project/profile.json` is the machine-readable project configuration. `ai/project/profile.md` is the human explanation and must match it. The schema file is portable. A filled profile is not.
 
+Recommended capability levels and copy-ready activation examples: `ai/install/consumer-enablement.md`.
+
 ## Required
 
 | Field | Meaning |

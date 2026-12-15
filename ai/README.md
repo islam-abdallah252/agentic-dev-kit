@@ -110,6 +110,8 @@ Load instructions by phase. Do not reload every canonical file at every step whe
 
 New repository: `ai/install/QUICKSTART.md`.
 
+Consumer capability levels (Basic / Complete Verification / Efficiency-Enabled), dependencies, and activation checks: `ai/install/consumer-enablement.md`. Installation alone does not enable optional efficiency engines.
+
 First inspection: `ai/discovery/README.md`. After install, `node ai/discovery/generate-profile.mjs --root .` writes an initial editable profile from verified evidence only. Review it before use.
 
 ## Known limits

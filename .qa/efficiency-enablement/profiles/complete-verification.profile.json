@@ -1,0 +1,29 @@
+{
+  "coreVersion": "2.1.1",
+  "workflowCapabilities": [
+    "handoff-v1",
+    "verification-gates-v1",
+    "agent-registry-v1"
+  ],
+  "project": {
+    "name": "qa-efficiency-complete",
+    "type": "library"
+  },
+  "packageManager": "npm",
+  "tickets": {
+    "provider": "none",
+    "required": false
+  },
+  "commits": {
+    "convention": "unknown",
+    "ticketRequired": "unknown",
+    "headerPattern": "",
+    "bodyRequired": true,
+    "types": []
+  },
+  "branch": {
+    "base": "none"
+  },
+  "commands": {},
+  "activeProfiles": []
+}
